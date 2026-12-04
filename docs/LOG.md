@@ -13,4 +13,12 @@
 - Git identity will be set from the GitHub noreply email after login.
 - Daily targets use the defaults (study 120 / exercise 45 / career 60) unless Krisna changes them.
 
-**Next:** Stage 1 spec (Sonnet drafts, Opus reviews) once prerequisites are in place. Stage 1 can start before deploy prerequisites, since it is documents only.
+## 2026-12-05: Stage 0 closed, Stage 1 started
+- GitHub login finished as `krisnaananta77-ops`. The first two attempts stalled at gh's "Press Enter" prompt; a non-interactive device flow worked.
+- Set the git identity to the GitHub noreply email. Created the public repo https://github.com/krisnaananta77-ops/daily-progress and pushed commit 15f2fa9.
+- Architecture decisions for Stage 1: the pure logic goes in `js/store.js`, which both the browser and Node import. The slash commands call `node scripts/cli.js`, so parsing is deterministic code, not LLM interpretation. IDs are `yyyymmdd-hhmmss-xxxx`, created once. The overall streak counts days with all 3 categories logged, and today never breaks a streak. The plan checklist ticks itself from logged minutes.
+- Sonnet drafted `docs/SPEC.md` (671 lines).
+- Opus review: re-checked the test arithmetic (575 total; week 495 vs 80; streaks 4/1/1/1; heat levels) and it is consistent. One fix was needed: R2's Excel sheets had been named `Entries`/`Daily` and lacked a weekly sheet, so they are now `Log`/`Daily Summary`/`Weekly Summary`, with row counts for the fixture. Also added `.gitattributes`, a rule for probable duplicates, the rule for adding a new subject, and a 3 s speed budget for `cli.js log`. Accepted with those changes. Status: waiting for Krisna's OK.
+- Open: pin the exact cdnjs versions and SRI hashes for Chart.js and SheetJS in Stage 3.
+
+**Next (original note):** Stage 1 spec (Sonnet drafts, Opus reviews) once prerequisites are in place. Stage 1 can start before deploy prerequisites, since it is documents only.
