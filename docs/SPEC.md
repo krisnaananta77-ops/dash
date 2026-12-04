@@ -10,7 +10,7 @@ Status: draft for Opus review. Follows ADR-001 (`docs/DECISIONS.md`). Reference 
 4. IDs: `<yyyymmdd>-<hhmmss>-<4 random base36 chars>`, Jakarta time, created once, never recomputed.
 5. Streaks: a day counts for a category if it has more than 0 minutes. Overall streak = days where all three categories were logged. Today never breaks a streak.
 6. Plan checklist ticks automatically from logged minutes. No stored tick state.
-7. Static site, vanilla ES modules, no build step. Libraries only from cdnjs, pinned: Chart.js `<CHARTJS_VERSION>`, SheetJS `<XLSX_VERSION>` (Opus picks exact versions and SRI hashes).
+7. Static site, vanilla ES modules, no build step. Libraries only from cdnjs, pinned: Chart.js **4.4.1**: `https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js`, integrity `sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==`. SheetJS **0.18.5**: `https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js`, integrity `sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==`. Opus computed both hashes from the cdnjs files.
 
 Additions this spec needs beyond the planned file list (flagged in the final report): `package.json` (`{"private":true,"type":"module"}`, so Node treats `.js` as ESM), `.gitignore` (`exports/`, `.cache/`), `.gitattributes` (`* text=auto eol=lf`, so JSON diffs stay clean on Windows), `tests/fixtures/sample-progress.json`, `tests/run.js`.
 
@@ -41,7 +41,7 @@ Zone `Asia/Jakarta`, fixed UTC+7, no DST. Local dates are `YYYY-MM-DD` strings. 
 ```json
 { "version": 1, "entries": [ /* Entry, ... */ ] }
 ```
-Rules: `version` must be `1`. `entries` is an array (may be empty). No other top-level keys. Written with `JSON.stringify(data, null, 2) + "\n"`, entries sorted ascending by `(createdAt, id)`. A shipped real file starts as `{"version":1,"entries":[]}`.
+Rules: `version` must be `1`. `entries` is an array (may be empty). No other top-level keys. Written with `JSON.stringify(data, null, 2) + "\n"`, entries stably sorted ascending by `createdAt` only, so entries with equal `createdAt` keep their file order and new entries are appended last (revision 1). A shipped real file starts as `{"version":1,"entries":[]}`.
 
 ### 2.2 Entry fields
 
@@ -155,6 +155,8 @@ minutes    := DIGITS [ "m" | "min" ]
 hm         := DIGITS ("h" | "j") [ DIGITS ]        ; trailing digits are minutes, 0-59 (1-2 digits)
 decimal    := DIGITS ("." | ",") DIGITS ("h" | "j") ; also plain "2h"/"2j" via hm
 ```
+**Unit word (revision 1):** plain digits may be followed by a separate unit token, which joins the duration: `jam menit min mins minute minutes h hour hours`, case-insensitive. So `2 jam` = 120, `30 menit` = 30, `2 hours` = 120, and `/log s 2 jam lm` gives Loss Models 120.
+
 Input is lowercased first. Decimal hours are converted with `Math.round(h * 60)`. A trailing-digit minute part of 60 or more is invalid. After parsing, the result must be an integer 1-1440.
 
 | Input | Minutes | Input | Minutes |
@@ -190,6 +192,11 @@ SEP        := " - " | " – " | " — "              ; spaces required, so "inte
 ```
 
 Category aliases: study = `study`, `s`, `belajar`; exercise = `exercise`, `e`, `olahraga`; career = `career`, `c`, `karir`, `karier`.
+
+**Revision 1 rules (override the details below where they differ):**
+- **Normalised names:** subjects, activities and exercise types are matched in lowercase with spaces, hyphens and underscores removed. So `case competition`, `Case-Competition` and `casecompetition` all resolve to `case-competition`, and `loss models` resolves to Loss Models.
+- **Implicit split (study, career):** with no ` - `, the longest leading word sequence that resolves becomes the subject or activity, and the rest becomes the topic or notes. `s 60 lm aggregate loss ch.9` gives Loss Models with topic "aggregate loss ch.9". `c 60 case competition market sizing` gives case-competition with notes "market sizing". `s 30 lm-ch9` is still an error.
+- **Exercise:** the type is the longest leading match against configured types, aliases or names. If nothing matches, the type is the first word. The remaining non-intensity words become notes, placed before any `|` notes and joined with ` | `. `e 45 gym push day` gives gym with notes "push day". `e 40 badminton doubles` gives badminton with notes "doubles".
 
 Parse order (first failure is reported, in this order): category, duration, date flags, category-specific body, length checks.
 
@@ -333,7 +340,7 @@ Examples: `/streak`; `/streak study` (header plus one line); `/streak all`; `/st
 
 ### 4.5 `/undo`
 
-Removes the entry with the greatest `createdAt` (ties: greater `id`), whichever its `source`, `date` or `sample` value. Takes no arguments (`/undo x` -> `ERROR: /undo takes no arguments.`). Output:
+Removes the entry with the greatest `createdAt` (ties: the one appended last in the file, revision 1), whichever its `source`, `date` or `sample` value. Takes no arguments (`/undo x` -> `ERROR: /undo takes no arguments.`). Output:
 ```
 Removed: 20261205-101000-s9t0  2026-12-05 career 45m  networking - Coffee chat <https://example.com/alumni-event>
 Committed and pushed: undo: remove 20261205-101000-s9t0
