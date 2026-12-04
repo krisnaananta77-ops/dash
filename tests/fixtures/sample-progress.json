@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "20261128-193000-a1b2",
+      "date": "2026-11-28",
+      "category": "study",
+      "minutes": 50,
+      "subject": "Mathematical Statistics",
+      "topic": "Sampling distributions",
+      "source": "cli",
+      "createdAt": "2026-11-28T19:30:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261129-063000-c3d4",
+      "date": "2026-11-29",
+      "category": "exercise",
+      "minutes": 30,
+      "type": "run",
+      "source": "cli",
+      "createdAt": "2026-11-29T06:30:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261202-080000-e5f6",
+      "date": "2026-12-02",
+      "category": "study",
+      "minutes": 120,
+      "subject": "Loss Models",
+      "topic": "Severity distributions",
+      "source": "cli",
+      "createdAt": "2026-12-02T08:00:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261202-171500-g7h8",
+      "date": "2026-12-02",
+      "category": "exercise",
+      "minutes": 45,
+      "type": "gym",
+      "intensity": "high",
+      "source": "cli",
+      "createdAt": "2026-12-02T17:15:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261203-090000-i9j0",
+      "date": "2026-12-03",
+      "category": "study",
+      "minutes": 90,
+      "subject": "Life Insurance",
+      "topic": "Annuities",
+      "source": "cli",
+      "createdAt": "2026-12-03T09:00:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261203-210000-k1l2",
+      "date": "2026-12-03",
+      "category": "career",
+      "minutes": 30,
+      "activity": "cv",
+      "notes": "Update summary",
+      "source": "cli",
+      "createdAt": "2026-12-03T21:00:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261204-100000-m3n4",
+      "date": "2026-12-04",
+      "category": "study",
+      "minutes": 75,
+      "subject": "Differential Equations",
+      "topic": "Laplace transforms",
+      "source": "cli",
+      "createdAt": "2026-12-04T10:00:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261205-084500-o5p6",
+      "date": "2026-12-05",
+      "category": "study",
+      "minutes": 60,
+      "subject": "Loss Models",
+      "topic": "Deductibles",
+      "source": "cli",
+      "createdAt": "2026-12-05T08:45:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261205-061500-q7r8",
+      "date": "2026-12-05",
+      "category": "exercise",
+      "minutes": 30,
+      "type": "run",
+      "intensity": "med",
+      "source": "browser",
+      "createdAt": "2026-12-05T06:15:00+07:00",
+      "sample": true
+    },
+    {
+      "id": "20261205-101000-s9t0",
+      "date": "2026-12-05",
+      "category": "career",
+      "minutes": 45,
+      "activity": "networking",
+      "output": "https://example.com/alumni-event",
+      "notes": "Coffee chat",
+      "source": "cli",
+      "createdAt": "2026-12-05T10:10:00+07:00",
+      "sample": true
+    }
+  ]
+}

@@ -1,0 +1,853 @@
+// Pure data layer for Daily Progress. No DOM, no Node APIs. Browser and Node both import this.
+// All local dates are YYYY-MM-DD strings in Asia/Jakarta; calendar math is integer-only.
+
+export const TZ = 'Asia/Jakarta';
+export const OFFSET = '+07:00';
+export const CATEGORIES = ['study', 'exercise', 'career'];
+export const INTENSITIES = ['low', 'med', 'high'];
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const DEFAULT_CONFIG = {
+  version: 1,
+  timezone: 'Asia/Jakarta',
+  targets: { study: 120, exercise: 45, career: 60 },
+  subjects: [
+    { name: 'Loss Models', aliases: ['lm', 'loss'] },
+    { name: 'Life Insurance', aliases: ['li', 'life'] },
+    { name: 'Differential Equations', aliases: ['de', 'pde', 'diffeq'] },
+    { name: 'Mathematical Statistics', aliases: ['ms', 'stat', 'stats'] },
+  ],
+  exerciseTypes: [
+    { name: 'gym', aliases: ['weights', 'angkat'] },
+    { name: 'run', aliases: ['lari', 'jogging'] },
+    { name: 'walk', aliases: ['jalan'] },
+    { name: 'swim', aliases: ['renang'] },
+    { name: 'bike', aliases: ['sepeda', 'cycling'] },
+  ],
+  careerActivities: [
+    { id: 'internship-application', aliases: ['intern', 'internship', 'magang', 'lamaran', 'apply'] },
+    { id: 'case-competition', aliases: ['case', 'comp', 'kompetisi'] },
+    { id: 'equity-research', aliases: ['er', 'equity', 'research'] },
+    { id: 'cv', aliases: ['resume'] },
+    { id: 'networking', aliases: ['net', 'nw'] },
+  ],
+  plan: {
+    mon: [{ category: 'study', subject: 'Loss Models', minutes: 90 }, { category: 'exercise', minutes: 45 }, { category: 'career', minutes: 30 }],
+    tue: [{ category: 'study', subject: 'Life Insurance', minutes: 90 }, { category: 'exercise', minutes: 30 }, { category: 'career', minutes: 30 }],
+    wed: [{ category: 'study', subject: 'Differential Equations', minutes: 90 }, { category: 'career', minutes: 60 }],
+    thu: [{ category: 'study', subject: 'Mathematical Statistics', minutes: 90 }, { category: 'exercise', minutes: 45 }, { category: 'career', minutes: 30 }],
+    fri: [{ category: 'study', subject: 'Loss Models', minutes: 60 }, { category: 'study', subject: 'Life Insurance', minutes: 60 }, { category: 'exercise', minutes: 30 }],
+    sat: [{ category: 'study', subject: 'Loss Models', minutes: 60 }, { category: 'exercise', minutes: 45 }, { category: 'career', minutes: 45 }],
+    sun: [{ category: 'study', minutes: 60 }, { category: 'exercise', minutes: 30 }],
+  },
+};
+
+// ---------------------------------------------------------------- dates
+
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+
+const clockFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
+/** Jakarta wall clock for an instant. The only place that reads the system clock. */
+export function jakartaNow(instant = new Date()) {
+  const p = {};
+  for (const part of clockFormat.formatToParts(instant)) p[part.type] = part.value;
+  const date = `${p.year}-${p.month}-${p.day}`;
+  const time = `${p.hour}:${p.minute}:${p.second}`;
+  return { date, time, iso: `${date}T${time}${OFFSET}` };
+}
+
+export function todayISO(instant) { return jakartaNow(instant).date; }
+
+const NOW_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})\+07:00$/;
+
+export function parseNowOverride(s) {
+  const m = NOW_RE.exec(String(s ?? '').trim());
+  if (!m) return null;
+  if (!isValidISODate(m[1]) || !isValidTime(m[2])) return null;
+  return { date: m[1], time: m[2], iso: `${m[1]}T${m[2]}${OFFSET}` };
+}
+
+function isValidTime(t) {
+  const m = /^(\d{2}):(\d{2}):(\d{2})$/.exec(t);
+  return !!m && +m[1] <= 23 && +m[2] <= 59 && +m[3] <= 59;
+}
+
+function rawDayNumber(y, m, d) {
+  y -= m <= 2 ? 1 : 0;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+export function dayNumber(iso) {
+  return rawDayNumber(+iso.slice(0, 4), +iso.slice(5, 7), +iso.slice(8, 10));
+}
+
+export function fromDayNumber(n) {
+  const z = n + 719468;
+  const era = Math.floor(z / 146097);
+  const doe = z - era * 146097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const m = mp < 10 ? mp + 3 : mp - 9;
+  const y = yoe + era * 400 + (m <= 2 ? 1 : 0);
+  return `${pad(y, 4)}-${pad(m)}-${pad(d)}`;
+}
+
+export function isValidISODate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const m = +s.slice(5, 7);
+  const d = +s.slice(8, 10);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  return fromDayNumber(dayNumber(s)) === s;
+}
+
+export function addDays(iso, n) { return fromDayNumber(dayNumber(iso) + n); }
+/** a - b in days. */
+export function diffDays(a, b) { return dayNumber(a) - dayNumber(b); }
+/** Mon = 0 .. Sun = 6. */
+export function weekdayIndex(iso) { return ((dayNumber(iso) % 7) + 7 + 3) % 7; }
+export function weekdayKey(iso) { return WEEKDAYS[weekdayIndex(iso)]; }
+export function weekStart(iso) { return addDays(iso, -weekdayIndex(iso)); }
+
+export function dateRange(from, to) {
+  const out = [];
+  for (let n = dayNumber(from), end = dayNumber(to); n <= end; n++) out.push(fromDayNumber(n));
+  return out;
+}
+
+export function roundHalfUp(x) { return Math.floor(x + 0.5); }
+
+// ---------------------------------------------------------------- ids and entries
+
+export function randBase36(len, rng = Math.random) {
+  const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
+  let out = '';
+  for (let i = 0; i < len; i++) out += chars[Math.floor(rng() * 36) % 36];
+  return out;
+}
+
+export function makeId(nowIso, rng = Math.random) {
+  const digits = nowIso.slice(0, 19).replace(/\D/g, '');
+  return `${digits.slice(0, 8)}-${digits.slice(8, 14)}-${randBase36(4, rng)}`;
+}
+
+export function normalizeNotes(s) {
+  return String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
+}
+
+const ENTRY_KEY_ORDER = ['subject', 'topic', 'type', 'intensity', 'activity', 'output', 'notes'];
+
+export function makeEntry(f, now, source, rng = Math.random) {
+  const entry = {
+    id: makeId(now.iso, rng),
+    date: f.date,
+    category: f.category,
+    minutes: f.minutes,
+  };
+  for (const k of ENTRY_KEY_ORDER) {
+    if (f[k] === undefined || f[k] === null) continue;
+    const v = normalizeNotes(f[k]);
+    if (v !== '') entry[k] = v;
+  }
+  entry.source = source;
+  entry.createdAt = now.iso.slice(0, 19) + OFFSET;
+  return entry;
+}
+
+// ---------------------------------------------------------------- parsing
+
+const ok = (value) => ({ ok: true, value });
+const fail = (error) => ({ ok: false, error });
+
+export function parseDuration(text) {
+  const raw = String(text ?? '');
+  const s = raw.trim().toLowerCase();
+  let minutes;
+  let m;
+  if ((m = /^(\d+)(?:m|min)?$/.exec(s))) {
+    minutes = +m[1];
+  } else if ((m = /^(\d+)[hj](\d{1,2})?$/.exec(s))) {
+    const extra = m[2] === undefined ? 0 : +m[2];
+    if (extra >= 60) return fail(cannotRead(raw));
+    minutes = +m[1] * 60 + extra;
+  } else if ((m = /^(\d+)[.,](\d+)[hj]$/.exec(s))) {
+    minutes = Math.round(parseFloat(`${m[1]}.${m[2]}`) * 60);
+  } else {
+    return fail(cannotRead(raw));
+  }
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    return fail(`duration must be 1-1440 minutes (got ${minutes}).`);
+  }
+  return ok(minutes);
+}
+
+function cannotRead(raw) {
+  return `cannot read duration "${raw}". Use 90, 90m, 1h30, 1.5h, 2j or 1j30.`;
+}
+
+const canonOf = (item) => item.name ?? item.id;
+
+/** Resolve a name or alias (case-insensitive) to the canonical name/id, or null. */
+export function resolveAlias(text, list, key = 'name') {
+  const t = squash(text);
+  if (!t) return null;
+  for (const item of list || []) {
+    const canon = item[key] ?? canonOf(item);
+    if (squash(canon) === t) return canon;
+    if ((item.aliases || []).some((a) => squash(a) === t)) return canon;
+  }
+  return null;
+}
+
+/** Longest leading word sequence that resolves. Returns {canon, used} or null. */
+function leadingMatch(words, list, key) {
+  for (let j = words.length; j >= 1; j--) {
+    const canon = resolveAlias(words.slice(0, j).join(' '), list, key);
+    if (canon) return { canon, used: j };
+  }
+  return null;
+}
+
+function suggest(text, list) {
+  const words = text.split(/\s+/).filter(Boolean);
+  for (const t of [text, words[0], words.slice(0, 2).join(' ')]) {
+    const c = t ? closestMatch(t, list) : null;
+    if (c) return c;
+  }
+  return null;
+}
+
+export function levenshtein(a, b) {
+  const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return prev[b.length];
+}
+
+const squash = (s) => String(s ?? '').toLowerCase().replace(/[\s_-]+/g, '');
+
+/** candidates: strings, or config items ({name|id, aliases}). Returns the canonical string or null. */
+export function closestMatch(text, candidates) {
+  const input = squash(text);
+  if (!input) return null;
+  const items = (candidates || []).map((c) => (typeof c === 'string'
+    ? { canon: c, terms: [squash(c)] }
+    : { canon: canonOf(c), terms: [canonOf(c), ...(c.aliases || [])].map(squash) }));
+  if (input.length >= 3) {
+    for (const it of items) if (it.terms.some((t) => t.startsWith(input))) return it.canon;
+  }
+  const limit = Math.max(2, Math.floor(input.length / 3));
+  let best = null;
+  let bestD = Infinity;
+  for (const it of items) {
+    const d = Math.min(...it.terms.map((t) => levenshtein(input, t)));
+    if (d < bestD) { bestD = d; best = it.canon; }
+  }
+  return bestD <= limit ? best : null;
+}
+
+const SEP_RE = / [-–—] /;
+
+/**
+ * Pull --yesterday, --date X, and a leading "kemarin" out of text.
+ * @returns {{ok:true,value:{date:string,rest:string}}|{ok:false,error:string}}
+ */
+export function parseDateOptions(text, today) {
+  let rest = String(text ?? '');
+  let count = 0;
+  let date = today;
+  let relative = false;
+  const km = /^\s*kemarin(?=\s|$)/i.exec(rest);
+  if (km) { rest = rest.slice(km[0].length); count++; relative = true; }
+  const y = /(^|\s)--yesterday(?=\s|$)/gi;
+  const yMatches = rest.match(y);
+  if (yMatches) { count += yMatches.length; relative = true; rest = rest.replace(y, ' '); }
+  let explicit = null;
+  const dRe = /(^|\s)--date(?:\s+(?!--)(\S+))?(?=\s|$)/gi;
+  let dm;
+  const dMatches = [];
+  while ((dm = dRe.exec(rest))) dMatches.push(dm[2]);
+  if (dMatches.length) {
+    if (dMatches.some((v) => v === undefined)) return fail('--date needs a value (YYYY-MM-DD).');
+    count += dMatches.length;
+    explicit = dMatches[0];
+    rest = rest.replace(dRe, ' ');
+  }
+  if (count > 1) return fail('conflicting date options; use only one of --date, --yesterday, kemarin.');
+  if (relative) date = addDays(today, -1);
+  if (explicit !== null) {
+    if (!isValidISODate(explicit)) return fail(`invalid date "${explicit}". Use a real calendar date as YYYY-MM-DD.`);
+    date = explicit;
+  }
+  if (date > today) return fail(`date ${date} is in the future (today is ${today}).`);
+  return ok({ date, rest: rest.trim() });
+}
+
+const CATEGORY_ALIASES = {
+  study: 'study', s: 'study', belajar: 'study',
+  exercise: 'exercise', e: 'exercise', olahraga: 'exercise',
+  career: 'career', c: 'career', karir: 'career', karier: 'career',
+};
+const INTENSITY_WORDS = { low: 'low', med: 'med', high: 'high', ringan: 'low', sedang: 'med', berat: 'high' };
+
+const subjectNames = (config) => config.subjects.map((s) => s.name).join(', ');
+function unknownSubject(text, config) {
+  const close = suggest(text, config.subjects);
+  return `unknown subject "${text}".${close ? ` Did you mean "${close}"?` : ''} Valid: ${subjectNames(config)}.`;
+}
+function unknownActivity(text, config) {
+  const close = suggest(text, config.careerActivities);
+  return `unknown career activity "${text}".${close ? ` Did you mean "${close}"?` : ''} Valid: ${activityIds(config)}.`;
+}
+const activityIds = (config) => config.careerActivities.map((a) => a.id).join(', ');
+
+function lengthError(field, value, max) {
+  if (value !== undefined && value.length > max) {
+    const verb = field === 'notes' ? 'are' : 'is';
+    return `${field} ${verb} ${value.length} characters; the maximum is ${max}.`;
+  }
+  return null;
+}
+
+/** Deterministic /log grammar (SPEC 4.1). Returns Result<{entry}>; errors have no "ERROR: " prefix. */
+export function parseLogLine(line, config, now, rng = Math.random) {
+  const m = /^\s*(\S+)\s+(\S+)(?:\s+([\s\S]*))?$/.exec(String(line ?? ''));
+  if (!m) return fail('usage: /log <category> <duration> <details> [--yesterday | --date YYYY-MM-DD]');
+  const catWord = m[1];
+  const category = CATEGORY_ALIASES[catWord.toLowerCase()];
+  if (!category) return fail(`unknown category "${catWord}". Use study (s, belajar), exercise (e, olahraga) or career (c, karir).`);
+  let durText = m[2];
+  let after = m[3] ?? '';
+  const um0 = /^\d+(?:[.,]\d+)?$/.test(durText) ? /^(jam|menit|min|mins|minute|minutes|h|hour|hours)(?=\s|$)/i.exec(after) : null;
+  if (um0) {
+    durText += /^(jam|h|hour|hours)$/i.test(um0[1]) ? 'h' : 'm';
+    after = after.slice(um0[0].length).trim();
+  }
+  const dur = parseDuration(durText);
+  if (!dur.ok) return dur;
+  const dates = parseDateOptions(after, now.date);
+  if (!dates.ok) return dates;
+  const { date, rest } = dates.value;
+  const f = { category, minutes: dur.value, date };
+
+  if (category === 'study') {
+    const bar = rest.indexOf('|');
+    const left = (bar === -1 ? rest : rest.slice(0, bar)).trim();
+    if (bar !== -1) f.notes = rest.slice(bar + 1);
+    const sep = SEP_RE.exec(left);
+    let subject;
+    if (sep) {
+      const subjectText = left.slice(0, sep.index).trim();
+      f.topic = left.slice(sep.index + sep[0].length);
+      if (!subjectText) return fail(`study needs a subject. Valid: ${subjectNames(config)}.`);
+      subject = resolveAlias(subjectText, config.subjects, 'name');
+      if (!subject) return fail(unknownSubject(subjectText, config));
+    } else {
+      const words = left.split(/\s+/).filter(Boolean);
+      if (!words.length) return fail(`study needs a subject. Valid: ${subjectNames(config)}.`);
+      const lm = leadingMatch(words, config.subjects, 'name');
+      if (!lm) return fail(unknownSubject(words.join(' '), config));
+      subject = lm.canon;
+      if (lm.used < words.length) f.topic = words.slice(lm.used).join(' ');
+    }
+    f.subject = subject;
+  } else if (category === 'exercise') {
+    const bar = rest.indexOf('|');
+    const left = (bar === -1 ? rest : rest.slice(0, bar)).trim();
+    if (bar !== -1) f.notes = rest.slice(bar + 1);
+    const words = [];
+    const found = [];
+    for (const w of left.split(/\s+/).filter(Boolean)) {
+      const lw = w.toLowerCase();
+      if (INTENSITY_WORDS[lw]) { const v = INTENSITY_WORDS[lw]; if (!found.includes(v)) found.push(v); } else words.push(w);
+    }
+    if (found.length > 1) {
+      const ordered = INTENSITIES.filter((i) => found.includes(i));
+      return fail(`more than one intensity given (${ordered.join(', ')}). Use one of low, med, high, ringan, sedang, berat.`);
+    }
+    if (found.length) f.intensity = found[0];
+    if (!words.length) return fail('exercise needs a type (for example gym or run).');
+    const lm = leadingMatch(words, config.exerciseTypes || [], 'name');
+    const used = lm ? lm.used : 1;
+    f.type = lm ? lm.canon : words[0].toLowerCase();
+    const extra = words.slice(used).join(' ');
+    f.notes = [extra, f.notes === undefined ? '' : normalizeNotes(f.notes)].filter(Boolean).join(' | ');
+    if (!f.notes) delete f.notes;
+  } else {
+    let text = rest;
+    const urlRe = /https?:\/\/[^\s<>"]+/;
+    const um = urlRe.exec(text);
+    if (um) {
+      f.output = um[0].replace(/[.,;:)]+$/, '');
+      text = text.slice(0, um.index) + ' ' + text.slice(um.index + um[0].length);
+    }
+    text = text.replace(/\s+/g, ' ').trim();
+    const sep = SEP_RE.exec(text);
+    let activity;
+    if (sep) {
+      const actText = text.slice(0, sep.index).trim();
+      f.notes = text.slice(sep.index + sep[0].length);
+      if (!actText) return fail(`career needs an activity. Valid: ${activityIds(config)}.`);
+      activity = resolveAlias(actText, config.careerActivities, 'id');
+      if (!activity) return fail(unknownActivity(actText, config));
+    } else {
+      const words = text.split(/\s+/).filter(Boolean);
+      if (!words.length) return fail(`career needs an activity. Valid: ${activityIds(config)}.`);
+      const lm = leadingMatch(words, config.careerActivities, 'id');
+      if (!lm) return fail(unknownActivity(words.join(' '), config));
+      activity = lm.canon;
+      if (lm.used < words.length) f.notes = words.slice(lm.used).join(' ');
+    }
+    f.activity = activity;
+  }
+
+  for (const k of ['notes', 'topic', 'output']) if (f[k] !== undefined) f[k] = normalizeNotes(f[k]);
+  const limits = [['topic', 80], ['type', 40], ['output', 300], ['notes', 280]];
+  for (const [k, max] of limits) {
+    const e = lengthError(k, f[k], max);
+    if (e) return fail(e);
+  }
+  return ok({ entry: makeEntry(f, now, 'cli', rng) });
+}
+
+// ---------------------------------------------------------------- validation
+
+const ID_RE = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[0-9a-z]{4}$/;
+const CREATED_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})\+07:00$/;
+const FIELDS_COMMON = ['id', 'date', 'category', 'minutes', 'notes', 'source', 'createdAt', 'sample'];
+const FIELDS_BY_CATEGORY = {
+  study: ['subject', 'topic'],
+  exercise: ['type', 'intensity'],
+  career: ['activity', 'output'],
+};
+const ALL_FIELDS = new Set([...FIELDS_COMMON, ...Object.values(FIELDS_BY_CATEGORY).flat()]);
+
+const show = (v) => (v === undefined ? 'undefined' : JSON.stringify(v));
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** @returns {{path:string,message:string}[]} paths are field names (no "entries[i]." prefix). */
+export function validateEntry(e, ctx = {}) {
+  const errs = [];
+  const err = (path, message) => errs.push({ path, message });
+  if (!isPlain(e)) return [{ path: '', message: 'must be an object' }];
+  const config = ctx.config || DEFAULT_CONFIG;
+  const today = ctx.today || todayISO();
+  const cat = CATEGORIES.includes(e.category) ? e.category : null;
+
+  for (const k of Object.keys(e)) {
+    if (!ALL_FIELDS.has(k)) err(k, 'unknown field');
+    else if (cat && !FIELDS_COMMON.includes(k) && !FIELDS_BY_CATEGORY[cat].includes(k)) {
+      err(k, `not allowed for ${cat} entries`);
+    }
+  }
+
+  // id and createdAt
+  const idm = typeof e.id === 'string' ? ID_RE.exec(e.id) : null;
+  const dateOfId = idm ? `${idm[1]}-${idm[2]}-${idm[3]}` : null;
+  if (!idm) err('id', `must look like yyyymmdd-hhmmss-xxxx (got ${show(e.id)})`);
+  else if (!isValidISODate(dateOfId) || !isValidTime(`${idm[4]}:${idm[5]}:${idm[6]}`)) err('id', `contains an invalid date or time (got ${show(e.id)})`);
+  const cm = typeof e.createdAt === 'string' ? CREATED_RE.exec(e.createdAt) : null;
+  if (!cm) err('createdAt', `must look like YYYY-MM-DDTHH:mm:ss+07:00 (got ${show(e.createdAt)})`);
+  else if (!isValidISODate(cm[1]) || !isValidTime(cm[2])) err('createdAt', `is not a real date and time (got ${show(e.createdAt)})`);
+  else if (idm && e.id.slice(0, 15) !== e.createdAt.slice(0, 19).replace(/\D/g, '').replace(/^(\d{8})/, '$1-')) {
+    err('id', `must match createdAt ${e.createdAt} (got ${e.id})`);
+  }
+
+  // date
+  if (typeof e.date !== 'string' || !isValidISODate(e.date)) err('date', `must be a real calendar date as YYYY-MM-DD (got ${show(e.date)})`);
+  else if (e.date > today) err('date', `${e.date} is in the future (today is ${today})`);
+
+  if (!cat) err('category', `must be one of ${CATEGORIES.join(', ')} (got ${show(e.category)})`);
+
+  if (typeof e.minutes !== 'number' || !Number.isInteger(e.minutes) || e.minutes < 1 || e.minutes > 1440) {
+    err('minutes', `must be an integer 1-1440 (got ${show(e.minutes)})`);
+  }
+
+  const str = (k, min, max, extra) => {
+    const v = e[k];
+    if (typeof v !== 'string') return err(k, `must be a string (got ${show(v)})`);
+    if (v.length < min || v.length > max) return err(k, `must be ${min}-${max} characters (got ${v.length})`);
+    if (extra) extra(v);
+  };
+
+  if (cat === 'study') {
+    const names = config.subjects.map((s) => s.name);
+    if (e.subject === undefined) err('subject', 'is required for study entries');
+    else if (!names.includes(e.subject)) err('subject', `must be one of the configured subjects: ${names.join(', ')} (got ${show(e.subject)})`);
+    if (e.topic !== undefined) str('topic', 1, 80);
+  } else if (cat === 'exercise') {
+    if (e.type === undefined) err('type', 'is required for exercise entries');
+    else str('type', 1, 40, (v) => { if (v !== v.trim().toLowerCase()) err('type', 'must be lowercase with no leading or trailing spaces'); });
+    if (e.intensity !== undefined && !INTENSITIES.includes(e.intensity)) err('intensity', `must be one of ${INTENSITIES.join(', ')} (got ${show(e.intensity)})`);
+  } else if (cat === 'career') {
+    const ids = config.careerActivities.map((a) => a.id);
+    if (e.activity === undefined) err('activity', 'is required for career entries');
+    else if (!ids.includes(e.activity)) err('activity', `must be one of the configured activities: ${ids.join(', ')} (got ${show(e.activity)})`);
+    if (e.output !== undefined) {
+      if (typeof e.output !== 'string' || !/^https?:\/\/\S+$/.test(e.output) || e.output.length > 300) {
+        err('output', `must be an http(s) URL of at most 300 characters (got ${show(e.output)})`);
+      }
+    }
+  }
+  if (e.notes !== undefined) str('notes', 1, 280);
+  if (e.source !== 'cli' && e.source !== 'browser') err('source', `must be cli or browser (got ${show(e.source)})`);
+  if (e.sample !== undefined && typeof e.sample !== 'boolean') err('sample', `must be a boolean (got ${show(e.sample)})`);
+  return errs;
+}
+
+export function validateData(data, ctx = {}) {
+  const errors = [];
+  if (!isPlain(data)) return { ok: false, errors: [{ path: '', message: 'must be an object {"version":1,"entries":[...]}' }] };
+  for (const k of Object.keys(data)) if (k !== 'version' && k !== 'entries') errors.push({ path: k, message: 'unknown top-level key' });
+  if (data.version !== 1) errors.push({ path: 'version', message: `must be 1 (got ${show(data.version)})` });
+  if (!Array.isArray(data.entries)) {
+    errors.push({ path: 'entries', message: 'must be an array' });
+    return { ok: false, errors };
+  }
+  const seen = new Map();
+  data.entries.forEach((e, i) => {
+    for (const x of validateEntry(e, ctx)) {
+      errors.push({ path: x.path ? `entries[${i}].${x.path}` : `entries[${i}]`, message: x.message });
+    }
+    if (isPlain(e) && typeof e.id === 'string') {
+      if (seen.has(e.id)) errors.push({ path: `entries[${i}].id`, message: `duplicate id ${e.id} (also entries[${seen.get(e.id)}])` });
+      else seen.set(e.id, i);
+    }
+  });
+  return { ok: errors.length === 0, errors };
+}
+
+const ALIAS_RE = /^[a-z0-9]+$/;
+
+function checkTerms(list, label, key, errs, idRe) {
+  const seen = new Map();
+  list.forEach((item, i) => {
+    const base = `${label}[${i}]`;
+    if (!isPlain(item)) return errs.push({ path: base, message: 'must be an object' });
+    const canon = item[key];
+    if (typeof canon !== 'string' || canon.length < 1 || canon.length > 80) errs.push({ path: `${base}.${key}`, message: 'must be a string of 1-80 characters' });
+    else if (idRe && !idRe.test(canon)) errs.push({ path: `${base}.${key}`, message: `must match ${idRe}` });
+    if (!Array.isArray(item.aliases) || item.aliases.some((a) => typeof a !== 'string')) {
+      errs.push({ path: `${base}.aliases`, message: 'must be an array of strings' });
+    }
+    const terms = [['name', canon], ...(Array.isArray(item.aliases) ? item.aliases.map((a, j) => [`aliases[${j}]`, a]) : [])];
+    for (const [where, t] of terms) {
+      if (typeof t !== 'string') continue;
+      if (where !== 'name' && !ALIAS_RE.test(t)) errs.push({ path: `${base}.${where}`, message: `alias must be lowercase letters and digits only (got ${show(t)})` });
+      const sq = squash(t);
+      if (seen.has(sq)) errs.push({ path: `${base}.${where === 'name' ? key : where}`, message: `duplicate name or alias ${show(t)} (also ${seen.get(sq)})` });
+      else seen.set(sq, `${base}.${where === 'name' ? key : where}`);
+    }
+  });
+}
+
+export function validateConfig(cfg) {
+  const errs = [];
+  const err = (path, message) => errs.push({ path, message });
+  if (!isPlain(cfg)) return [{ path: '', message: 'must be an object' }];
+  if (cfg.version !== 1) err('version', `must be 1 (got ${show(cfg.version)})`);
+  if (cfg.timezone !== TZ) err('timezone', `must be "${TZ}" (got ${show(cfg.timezone)})`);
+  if (!isPlain(cfg.targets)) err('targets', 'must be an object');
+  else {
+    for (const k of Object.keys(cfg.targets)) if (!CATEGORIES.includes(k)) err(`targets.${k}`, 'unknown category');
+    for (const c of CATEGORIES) {
+      const v = cfg.targets[c];
+      if (!Number.isInteger(v) || v < 1 || v > 1440) err(`targets.${c}`, `must be an integer 1-1440 (got ${show(v)})`);
+    }
+  }
+  if (!Array.isArray(cfg.subjects) || cfg.subjects.length < 1) err('subjects', 'must be an array with at least 1 item');
+  else {
+    checkTerms(cfg.subjects, 'subjects', 'name', errs);
+  }
+  if (cfg.exerciseTypes !== undefined) {
+    if (!Array.isArray(cfg.exerciseTypes)) err('exerciseTypes', 'must be an array');
+    else {
+      checkTerms(cfg.exerciseTypes, 'exerciseTypes', 'name', errs);
+      cfg.exerciseTypes.forEach((t, i) => {
+        if (isPlain(t) && typeof t.name === 'string' && t.name !== t.name.toLowerCase()) err(`exerciseTypes[${i}].name`, 'must be lowercase');
+      });
+    }
+  }
+  if (!Array.isArray(cfg.careerActivities) || cfg.careerActivities.length < 1) err('careerActivities', 'must be an array with at least 1 item');
+  else checkTerms(cfg.careerActivities, 'careerActivities', 'id', errs, /^[a-z0-9-]+$/);
+  if (!isPlain(cfg.plan)) err('plan', 'must be an object');
+  else {
+    for (const k of Object.keys(cfg.plan)) if (!WEEKDAYS.includes(k)) err(`plan.${k}`, 'unknown weekday key');
+    const subjectList = Array.isArray(cfg.subjects) ? cfg.subjects.map((s) => s && s.name) : [];
+    for (const d of WEEKDAYS) {
+      const items = cfg.plan[d];
+      if (!Array.isArray(items)) { err(`plan.${d}`, 'must be an array'); continue; }
+      items.forEach((it, i) => {
+        const p = `plan.${d}[${i}]`;
+        if (!isPlain(it)) return err(p, 'must be an object');
+        for (const k of Object.keys(it)) if (!['category', 'subject', 'minutes'].includes(k)) err(`${p}.${k}`, 'unknown field');
+        if (!CATEGORIES.includes(it.category)) err(`${p}.category`, `must be one of ${CATEGORIES.join(', ')}`);
+        if (!Number.isInteger(it.minutes) || it.minutes < 1 || it.minutes > 1440) err(`${p}.minutes`, `must be an integer 1-1440 (got ${show(it.minutes)})`);
+        if (it.subject !== undefined) {
+          if (it.category !== 'study') err(`${p}.subject`, 'only allowed when category is study');
+          else if (!subjectList.includes(it.subject)) err(`${p}.subject`, `must be a configured subject (got ${show(it.subject)})`);
+        }
+      });
+    }
+  }
+  return errs;
+}
+
+// ---------------------------------------------------------------- data ops
+
+// Stable: entries with equal createdAt keep their file order, so the last one is the most recently appended.
+const byCreated = (a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
+
+export function sortEntries(entries) { return [...entries].sort(byCreated); }
+
+export function fingerprint(e) {
+  return [e.date, e.category, e.minutes, e.subject ?? e.type ?? e.activity ?? '', e.notes ?? ''].join('|');
+}
+
+export function mergeEntries(data, incoming) {
+  const existing = [...data.entries];
+  const ids = new Set(existing.map((e) => e.id));
+  const prints = new Map();
+  for (const e of existing) if (!prints.has(fingerprint(e))) prints.set(fingerprint(e), e.id);
+  const added = [];
+  const skipped = [];
+  for (const entry of incoming) {
+    if (ids.has(entry.id)) { skipped.push({ entry, reason: 'duplicate', of: entry.id }); continue; }
+    const fp = fingerprint(entry);
+    if (prints.has(fp)) { skipped.push({ entry, reason: 'probable', of: prints.get(fp) }); continue; }
+    added.push(entry);
+    ids.add(entry.id);
+    prints.set(fp, entry.id);
+  }
+  return { data: { ...data, entries: sortEntries([...existing, ...added]) }, added, skipped };
+}
+
+export function removeLast(data) {
+  if (!data.entries.length) return { data, removed: null };
+  let idx = 0;
+  data.entries.forEach((e, i) => { if (e.createdAt >= data.entries[idx].createdAt) idx = i; });
+  const removed = data.entries[idx];
+  return { data: { ...data, entries: data.entries.filter((_, i) => i !== idx) }, removed };
+}
+
+/** Union by id; committed copy wins. Accepts entry arrays or data objects. */
+export function combine(committed, pending) {
+  const a = Array.isArray(committed) ? committed : committed?.entries || [];
+  const b = Array.isArray(pending) ? pending : pending?.entries || [];
+  const ids = new Set(a.map((e) => e.id));
+  return sortEntries([...a, ...b.filter((e) => !ids.has(e.id))]);
+}
+
+// ---------------------------------------------------------------- aggregation
+
+const zeroTotals = () => ({ study: 0, exercise: 0, career: 0, total: 0 });
+
+export function totalsByDate(entries) {
+  const map = new Map();
+  for (const e of entries) {
+    let t = map.get(e.date);
+    if (!t) { t = zeroTotals(); map.set(e.date, t); }
+    t[e.category] += e.minutes;
+    t.total += e.minutes;
+  }
+  return map;
+}
+
+export function dayTotals(entries, date) {
+  return totalsByDate(entries.filter((e) => e.date === date)).get(date) || zeroTotals();
+}
+
+export function planStatus(entries, date, config = DEFAULT_CONFIG) {
+  const day = entries.filter((e) => e.date === date);
+  return (config.plan[weekdayKey(date)] || []).map((item) => {
+    const logged = day
+      .filter((e) => e.category === item.category && (!item.subject || e.subject === item.subject))
+      .reduce((s, e) => s + e.minutes, 0);
+    return { item, logged, done: logged >= item.minutes };
+  });
+}
+
+function sumRange(byDate, from, to) {
+  let s = 0;
+  for (const d of dateRange(from, to)) s += byDate.get(d)?.total || 0;
+  return s;
+}
+
+export function weekReport(entries, anchor, today, config = DEFAULT_CONFIG) {
+  const start = weekStart(anchor);
+  const end = addDays(start, 6);
+  const byDate = totalsByDate(entries);
+  const days = dateRange(start, end).map((date) => {
+    const future = date > today;
+    return { date, key: weekdayKey(date), future, totals: future ? zeroTotals() : { ...(byDate.get(date) || zeroTotals()) } };
+  });
+  const totals = zeroTotals();
+  for (const d of days) for (const k of Object.keys(totals)) totals[k] += d.totals[k];
+  const dt = config.targets;
+  const targets = { study: dt.study * 7, exercise: dt.exercise * 7, career: dt.career * 7 };
+  targets.total = targets.study + targets.exercise + targets.career;
+  const pct = {};
+  for (const k of Object.keys(targets)) pct[k] = roundHalfUp((100 * totals[k]) / targets[k]);
+
+  const isCurrent = start <= today && today <= end;
+  const lastStart = addDays(start, -7);
+  let compare;
+  if (isCurrent) {
+    const k = weekdayIndex(today);
+    compare = { kind: 'sameDays', thisFrom: start, thisTo: addDays(start, k), lastFrom: lastStart, lastTo: addDays(lastStart, k) };
+  } else {
+    compare = { kind: 'previousWeek', thisFrom: start, thisTo: end, lastFrom: lastStart, lastTo: addDays(lastStart, 6) };
+  }
+  compare.thisMinutes = sumRange(byDate, compare.thisFrom, compare.thisTo);
+  compare.lastMinutes = sumRange(byDate, compare.lastFrom, compare.lastTo);
+  compare.delta = compare.thisMinutes - compare.lastMinutes;
+  if (compare.lastMinutes === 0) compare.pctText = compare.thisMinutes > 0 ? 'new' : '0%';
+  else {
+    const p = roundHalfUp((compare.delta / compare.lastMinutes) * 100);
+    compare.pctText = `${p >= 0 ? '+' : ''}${p}%`;
+  }
+
+  const subj = new Map();
+  for (const e of entries) {
+    if (e.category === 'study' && e.subject && e.date >= start && e.date <= end) subj.set(e.subject, (subj.get(e.subject) || 0) + e.minutes);
+  }
+  let topSubject = null;
+  for (const [name, minutes] of [...subj].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
+    topSubject = { name, minutes, pct: roundHalfUp((100 * minutes) / totals.study) };
+    break;
+  }
+
+  const yesterday = addDays(today, -1);
+  const lastDay = yesterday < end ? yesterday : end;
+  const missed = lastDay >= start ? dateRange(start, lastDay).filter((d) => !(byDate.get(d)?.total > 0)) : [];
+  return { start, end, isCurrent, days, totals, targets, pct, compare, topSubject, missed };
+}
+
+export function streaks(entries, today) {
+  const cats = {};
+  for (const c of CATEGORIES) cats[c] = new Set();
+  for (const e of entries) if (e.date <= today && e.minutes > 0) cats[e.category].add(e.date);
+  const all = new Set([...cats.study].filter((d) => cats.exercise.has(d) && cats.career.has(d)));
+  const calc = (set) => {
+    const todayLogged = set.has(today);
+    let current = 0;
+    for (let d = todayLogged ? today : addDays(today, -1); set.has(d); d = addDays(d, -1)) current++;
+    const sorted = [...set].sort();
+    let longest = 0;
+    let run = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      run = i > 0 && diffDays(sorted[i], sorted[i - 1]) === 1 ? run + 1 : 1;
+      if (run > longest) longest = run;
+    }
+    return { current, longest, todayLogged };
+  };
+  return { study: calc(cats.study), exercise: calc(cats.exercise), career: calc(cats.career), all: calc(all) };
+}
+
+export function heatLevel(total, targetSum) {
+  if (!(total > 0)) return 0;
+  const r = total / targetSum;
+  return r < 0.25 ? 1 : r < 0.5 ? 2 : r < 1 ? 3 : 4;
+}
+
+/** Flat list of {date,col,row,total,level,future}; col 0 is the oldest week, row 0 is Monday. */
+export function heatCells(entries, today, weeks = 12, config = DEFAULT_CONFIG) {
+  const sum = config.targets.study + config.targets.exercise + config.targets.career;
+  const byDate = totalsByDate(entries);
+  const first = addDays(weekStart(today), -7 * (weeks - 1));
+  const cells = [];
+  for (let col = 0; col < weeks; col++) {
+    for (let row = 0; row < 7; row++) {
+      const date = addDays(first, col * 7 + row);
+      const total = byDate.get(date)?.total || 0;
+      cells.push({ date, col, row, total, level: heatLevel(total, sum), future: date > today });
+    }
+  }
+  return cells;
+}
+
+// ---------------------------------------------------------------- export rows
+
+export const ENTRY_COLUMNS = ['id', 'date', 'category', 'minutes', 'subject', 'topic', 'type', 'intensity', 'activity', 'output', 'notes', 'source', 'createdAt', 'sample'];
+
+export function entriesToRows(entries) {
+  const sorted = [...entries].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : byCreated(a, b)));
+  return sorted.map((e) => {
+    const row = {};
+    for (const c of ENTRY_COLUMNS) {
+      if (c === 'sample') row[c] = e.sample === true ? true : '';
+      else row[c] = e[c] === undefined ? '' : e[c];
+    }
+    return row;
+  });
+}
+
+export function dailyRows(entries, targets = DEFAULT_CONFIG.targets) {
+  if (!entries.length) return [];
+  const byDate = totalsByDate(entries);
+  const dates = [...byDate.keys()].sort();
+  return dateRange(dates[0], dates[dates.length - 1]).map((date) => {
+    const t = byDate.get(date) || zeroTotals();
+    return {
+      date, weekday: WEEKDAY_NAMES[weekdayIndex(date)],
+      study: t.study, exercise: t.exercise, career: t.career, total: t.total,
+      study_target_met: t.study >= targets.study,
+      exercise_target_met: t.exercise >= targets.exercise,
+      career_target_met: t.career >= targets.career,
+    };
+  });
+}
+
+export function weeklyRows(entries) {
+  if (!entries.length) return [];
+  const byDate = totalsByDate(entries);
+  const dates = [...byDate.keys()].sort();
+  const rows = [];
+  for (let ws = weekStart(dates[0]); ws <= weekStart(dates[dates.length - 1]); ws = addDays(ws, 7)) {
+    const t = zeroTotals();
+    let logged = 0;
+    let all3 = 0;
+    for (const d of dateRange(ws, addDays(ws, 6))) {
+      const dt = byDate.get(d);
+      if (!dt) continue;
+      for (const k of Object.keys(t)) t[k] += dt[k];
+      if (dt.total > 0) logged++;
+      if (dt.study > 0 && dt.exercise > 0 && dt.career > 0) all3++;
+    }
+    rows.push({
+      'week_start (Mon)': ws, week_end: addDays(ws, 6),
+      study: t.study, exercise: t.exercise, career: t.career, total: t.total,
+      days_logged: logged, days_all_three: all3,
+    });
+  }
+  return rows;
+}
+
+function csvCell(v) {
+  const s = v === undefined || v === null ? '' : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** UTF-8 BOM + CRLF, RFC 4180 quoting. Header comes from `columns` (default ENTRY_COLUMNS). */
+export function toCsv(rows, columns = ENTRY_COLUMNS) {
+  const lines = [columns.map(csvCell).join(',')];
+  for (const r of rows) lines.push(columns.map((c) => csvCell(r[c])).join(','));
+  return '﻿' + lines.join('\r\n') + '\r\n';
+}

@@ -22,3 +22,25 @@
 - Open: pin the exact cdnjs versions and SRI hashes for Chart.js and SheetJS in Stage 3.
 
 **Next (original note):** Stage 1 spec (Sonnet drafts, Opus reviews) once prerequisites are in place. Stage 1 can start before deploy prerequisites, since it is documents only.
+
+## 2026-12-05: Stage 2, data layer and commands
+**Done:** Sonnet built `js/store.js`, `scripts/cli.js`, `scripts/validate.js`, the data files, the test fixture, `tests/run.js` and the 7 slash commands, plus `CLAUDE.md`.
+
+**Opus review, round 1:** 178/178 passed, but black-box runs with Krisna's own example inputs failed. Six problems were sent back:
+1. `case competition` was rejected as a career activity.
+2. `gym push day` was saved whole as the exercise type.
+3. The command files gave the wrong quote escape (`'''` instead of `'\''`).
+4. No implicit subject split when ` - ` is missing.
+5. No `2 jam` / `30 menit` durations.
+6. `/undo` tie-break used the id instead of file order.
+
+**Round 2:** all six fixed. 210/210 pass. I re-ran Krisna's examples, plus an apostrophe/`|`/`$HOME` input to check the shell can't break a log.
+
+**Spec deltas (code is authoritative; SPEC.md is not yet updated):**
+- §2.1: stable sort by `createdAt` only.
+- §3: a unit word may follow the duration (`2 jam`, `30 menit`, `2 hours`).
+- §4.1: names are matched normalised (case, spaces, hyphens). Without ` - `, the longest leading match is the subject/activity and the rest is topic/notes. For exercise, the longest leading match is the type and the rest is notes.
+- §4.5: an undo tie removes the entry appended last.
+- The Sonnet edit of SPEC.md was blocked by permissions. This was raised with Krisna and not worked around.
+
+**Open:** run the real commit + push path on live data in Stage 5. Tests covered it only in temp repos.

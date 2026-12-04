@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "timezone": "Asia/Jakarta",
+  "targets": { "study": 120, "exercise": 45, "career": 60 },
+  "subjects": [
+    { "name": "Loss Models", "aliases": ["lm", "loss"] },
+    { "name": "Life Insurance", "aliases": ["li", "life"] },
+    { "name": "Differential Equations", "aliases": ["de", "pde", "diffeq"] },
+    { "name": "Mathematical Statistics", "aliases": ["ms", "stat", "stats"] }
+  ],
+  "exerciseTypes": [
+    { "name": "gym", "aliases": ["weights", "angkat"] },
+    { "name": "run", "aliases": ["lari", "jogging"] },
+    { "name": "walk", "aliases": ["jalan"] },
+    { "name": "swim", "aliases": ["renang"] },
+    { "name": "bike", "aliases": ["sepeda", "cycling"] }
+  ],
+  "careerActivities": [
+    { "id": "internship-application", "aliases": ["intern", "internship", "magang", "lamaran", "apply"] },
+    { "id": "case-competition", "aliases": ["case", "comp", "kompetisi"] },
+    { "id": "equity-research", "aliases": ["er", "equity", "research"] },
+    { "id": "cv", "aliases": ["resume"] },
+    { "id": "networking", "aliases": ["net", "nw"] }
+  ],
+  "plan": {
+    "mon": [{"category": "study", "subject": "Loss Models", "minutes": 90}, {"category": "exercise", "minutes": 45}, {"category": "career", "minutes": 30}],
+    "tue": [{"category": "study", "subject": "Life Insurance", "minutes": 90}, {"category": "exercise", "minutes": 30}, {"category": "career", "minutes": 30}],
+    "wed": [{"category": "study", "subject": "Differential Equations", "minutes": 90}, {"category": "career", "minutes": 60}],
+    "thu": [{"category": "study", "subject": "Mathematical Statistics", "minutes": 90}, {"category": "exercise", "minutes": 45}, {"category": "career", "minutes": 30}],
+    "fri": [{"category": "study", "subject": "Loss Models", "minutes": 60}, {"category": "study", "subject": "Life Insurance", "minutes": 60}, {"category": "exercise", "minutes": 30}],
+    "sat": [{"category": "study", "subject": "Loss Models", "minutes": 60}, {"category": "exercise", "minutes": 45}, {"category": "career", "minutes": 45}],
+    "sun": [{"category": "study", "minutes": 60}, {"category": "exercise", "minutes": 30}]
+  }
+}
