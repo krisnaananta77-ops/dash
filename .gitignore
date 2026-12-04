@@ -5,3 +5,4 @@ Thumbs.db
 
 exports/
 .cache/
+.claude/launch.json

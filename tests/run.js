@@ -835,6 +835,45 @@ t('E3: sync adds new, flags probable, and a second run adds nothing', () => {
     'Nothing new to add.', ''].join('\n'));
   assert.equal(readFileSync(data, 'utf8'), afterFirst);
 });
+t('sortForTable: default date desc then createdAt desc; asc reverses; input not mutated', () => {
+  const es = fixtureData().entries;
+  const before = JSON.stringify(es);
+  const d = S.sortForTable(es);
+  for (let i = 1; i < d.length; i++) assert.ok(d[i - 1].date > d[i].date || (d[i - 1].date === d[i].date && d[i - 1].createdAt >= d[i].createdAt));
+  assert.deepEqual(S.sortForTable(es, 'date', 'asc').map((e) => e.id), [...d].reverse().map((e) => e.id));
+  assert.equal(JSON.stringify(es), before);
+  assert.deepEqual(S.sortForTable(es, 'bogus', 'desc').map((e) => e.id), d.map((e) => e.id));
+});
+t('sortForTable: minutes, category and detail keys with newest-first tie-breaks', () => {
+  const es = fixtureData().entries;
+  const m = S.sortForTable(es, 'minutes', 'desc');
+  for (let i = 1; i < m.length; i++) {
+    assert.ok(m[i - 1].minutes >= m[i].minutes);
+    if (m[i - 1].minutes === m[i].minutes) assert.ok(m[i - 1].date + m[i - 1].createdAt >= m[i].date + m[i].createdAt);
+  }
+  const ma = S.sortForTable(es, 'minutes', 'asc');
+  for (let i = 1; i < ma.length; i++) assert.ok(ma[i - 1].minutes <= ma[i].minutes);
+  const c = S.sortForTable(es, 'category', 'asc').map((e) => e.category);
+  assert.deepEqual(c, [...c].sort());
+  const dt = S.sortForTable(es, 'detail', 'asc').map((e) => (e.subject ?? e.type ?? e.activity).toLowerCase());
+  assert.deepEqual(dt, [...dt].sort());
+});
+t('browser pending file (store.pendingFile) is accepted unchanged by sync', () => {
+  const data = fx();
+  const mk = (id, over) => S.makeEntry({ date: '2026-12-05', category: 'study', minutes: 25, subject: 'Loss Models', ...over }, { iso: id }, 'browser', () => 0.5);
+  const entries = [mk('2026-12-05T12:10:00+07:00', {}), mk('2026-12-05T12:11:00+07:00', { category: 'exercise', subject: undefined, type: 'run', intensity: 'high', minutes: 33 })];
+  const file = S.pendingFile(entries, { iso: NOW });
+  assert.deepEqual(Object.keys(file), ['version', 'exportedAt', 'entries']);
+  assert.equal(file.exportedAt, NOW);
+  assert.equal(S.fileStamp({ iso: NOW }), '20261205-120000');
+  const p = join(TMP, 'pending-20261205-120000.json');
+  writeFileSync(p, JSON.stringify(file, null, 2));
+  const r = run('sync', p, { data });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Added 2, skipped 0/);
+  assert.equal(read(data).entries.length, 12);
+  assert.equal(S.validateData(read(data), { config: CONFIG, today: '2026-12-05' }).ok, true);
+});
 t('sync: pure duplicates-only file prints the SPEC "3 duplicate id" summary', () => {
   const data = fx();
   const p = pendingFile('pending-dups.json', fixtureData().entries.slice(0, 3));
@@ -988,6 +1027,13 @@ t('lint: new Date() with no argument appears only in jakartaNow', () => {
 });
 t('lint: no local-time getters in js/ and scripts/', () => {
   for (const f of sources()) assert.ok(!/\.(getDate|getDay|getMonth|getFullYear|getHours|getMinutes)\(/.test(readFileSync(f, 'utf8')), f);
+});
+t('index.html pins Chart.js 4.4.1 and SheetJS 0.18.5 with SRI, and loads js/app.js as a module', () => {
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>'));
+  assert.ok(html.includes('<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>'));
+  assert.ok(html.includes('<script type="module" src="js/app.js"></script>'));
+  for (const f of ['app', 'ui', 'charts', 'export']) assert.ok(existsSync(join(ROOT, 'js', `${f}.js`)), f);
 });
 t('store.js is pure: no Node APIs, no DOM', () => {
   const text = readFileSync(join(ROOT, 'js', 'store.js'), 'utf8');

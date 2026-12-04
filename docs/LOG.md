@@ -44,3 +44,21 @@
 - The Sonnet edit of SPEC.md was blocked by permissions. This was raised with Krisna and not worked around.
 
 **Open:** run the real commit + push path on live data in Stage 5. Tests covered it only in temp repos.
+
+## 2026-12-05: Stage 3, dashboard UI
+**Done:** Sonnet built `index.html`, `css/style.css` and `js/{app,ui,charts,export}.js`, and added `pendingFile`, `fileStamp` and `sortForTable` to store.js. Test mode works through `?data=<rel path>&now=<ISO>`: it shows a yellow banner and stores pending entries in a separate localStorage key.
+
+**Opus review, round 1:** the fixture numbers were correct, there were no console errors, and 375px had no overflow with all targets ≥ 44px. I confirmed quick-add with a real Enter keypress (badge, totals and focus all correct). I sent back:
+1. The log table was not sortable (a brief §5 requirement).
+2. On desktop the heatmap was 480px tall and pushed Quick add below the fold.
+3. The fallback for a missing Chart.js was untested.
+
+**Round 2:**
+- Sortable headers with `aria-sort`, plus a Sort select on mobile.
+- Two-column desktop layout with Quick add above the fold at 1280x800. I verified this myself.
+- The Chart.js/SheetJS-blocked fallback was tested, which found and fixed a null-canvas crash.
+- Tests: 214/214.
+
+**Nits (open):** the subject select is cropped ("Loss Mc…") in the 4-column desktop quick-add row. Heatmap cells on a phone are 44px tall but only about 21px wide.
+
+**Next:** Stage 4, export verification (open the xlsx with a script). Then Stage 5 deploy, enabling Pages and testing a live push with `/log` + `/undo`. Then Stage 6 QA.

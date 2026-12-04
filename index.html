@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Daily Progress</title>
+<link rel="stylesheet" href="css/style.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#quick-add">Skip to quick add</a>
+
+<header class="top">
+  <h1>Daily Progress</h1>
+  <span class="today-date" id="today-date"></span>
+  <a class="badge" id="pending-badge" href="#data">Pending 0</a>
+</header>
+
+<div id="banners" class="banners"></div>
+
+<main id="main">
+  <div class="cols"><div class="col">
+  <section class="card area-today" id="today" aria-labelledby="h-today">
+    <div class="today-head">
+      <h2 id="h-today">Today</h2>
+      <p class="big"><span id="today-total">0</span><span class="unit"> min</span></p>
+    </div>
+    <ul class="bars" id="today-bars"></ul>
+    <h3 class="sub">Plan</h3>
+    <ul class="plan" id="today-plan"></ul>
+  </section>
+
+  <section class="card area-add" id="quick-add" aria-labelledby="h-add" tabindex="-1">
+    <h2 id="h-add">Quick add</h2>
+    <form id="add-form" novalidate autocomplete="off">
+      <fieldset class="chips cat-chips">
+        <legend class="sr">Category</legend>
+      </fieldset>
+      <div class="field f-minutes">
+        <label for="f-minutes">Minutes</label>
+        <input id="f-minutes" name="minutes" type="text" inputmode="text" placeholder="60 or 1h30" aria-describedby="e-minutes">
+        <div class="presets" role="group" aria-label="Minute presets"></div>
+        <p class="err" id="e-minutes" aria-live="polite"></p>
+      </div>
+      <div class="field f-detail">
+        <label for="f-detail" id="l-detail">Subject</label>
+        <span class="slot-detail"></span>
+        <p class="err" id="e-detail" aria-live="polite"></p>
+      </div>
+      <div class="field f-extra">
+        <label for="f-extra" id="l-extra">Topic</label>
+        <span class="slot-extra"></span>
+        <p class="err" id="e-extra" aria-live="polite"></p>
+      </div>
+      <div class="field f-notes">
+        <label for="f-notes">Notes</label>
+        <input id="f-notes" name="notes" type="text" maxlength="280" aria-describedby="e-notes">
+        <p class="err" id="e-notes" aria-live="polite"></p>
+      </div>
+      <details class="more">
+        <summary>More</summary>
+        <div class="field">
+          <label for="f-date">Date</label>
+          <input id="f-date" name="date" type="date" aria-describedby="e-date">
+          <p class="err" id="e-date" aria-live="polite"></p>
+        </div>
+      </details>
+      <div class="submit-row">
+        <button type="submit" class="btn primary" id="add-btn">Add entry</button>
+        <p class="err form-err" id="e-form" aria-live="polite"></p>
+      </div>
+    </form>
+  </section>
+
+  </div>
+  <div class="col">
+  <section class="card area-chart" aria-labelledby="h-chart">
+    <h2 id="h-chart">Week, Monday to Sunday</h2>
+    <div class="chart-wrap" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
+  </section>
+
+  <section class="card area-heat" aria-labelledby="h-heat">
+    <h2 id="h-heat">Last 12 weeks</h2>
+    <div id="heatmap"></div>
+  </section>
+  </div></div>
+
+  <section class="card area-streaks" aria-labelledby="h-streaks">
+    <h2 id="h-streaks">Streaks</h2>
+    <ul class="streaks" id="streaks"></ul>
+  </section>
+
+  <section class="card area-insights" aria-labelledby="h-insights">
+    <h2 id="h-insights">This week</h2>
+    <div id="insights" class="insights"></div>
+  </section>
+
+  <section class="card area-log" aria-labelledby="h-log">
+    <h2 id="h-log">Log</h2>
+    <div class="filters">
+      <label>Category
+        <select id="flt-cat"><option value="">All</option><option value="study">Study</option><option value="exercise">Exercise</option><option value="career">Career</option></select>
+      </label>
+      <label>From <input id="flt-from" type="date"></label>
+      <label>To <input id="flt-to" type="date"></label>
+      <label>Sort
+        <select id="flt-sort"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="longest">Longest</option><option value="shortest">Shortest</option><option value="category">Category</option></select>
+      </label>
+      <label>Search <input id="flt-q" type="search" placeholder="subject, topic, notes"></label>
+    </div>
+    <p class="muted" id="log-count" aria-live="polite"></p>
+    <div id="log-table"></div>
+    <button type="button" class="btn" id="log-more" hidden>Show more</button>
+  </section>
+
+  <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
+    <h2 id="h-data">Data</h2>
+    <p>Pending in this browser: <strong id="data-pending">0</strong>. <span class="muted">Download the pending file, then run <code>/sync</code> in Claude Code to commit it.</span></p>
+    <div class="btn-row">
+      <button type="button" class="btn" id="btn-pending">Download pending (.json)</button>
+      <button type="button" class="btn" id="btn-xlsx">Export XLSX</button>
+      <button type="button" class="btn" id="btn-csv">Export CSV</button>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<noscript><p class="banner warn">This dashboard needs JavaScript.</p></noscript>
+</body>
+</html>

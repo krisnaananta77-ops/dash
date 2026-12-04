@@ -851,3 +851,38 @@ export function toCsv(rows, columns = ENTRY_COLUMNS) {
   for (const r of rows) lines.push(columns.map((c) => csvCell(r[c])).join(','));
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
+
+// ---------------------------------------------------------------- browser pending file
+
+/** `yyyymmdd-hhmmss` from a clock object ({iso}), as used in download file names. */
+export function fileStamp(now) {
+  const d = now.iso.slice(0, 19).replace(/\D/g, '');
+  return `${d.slice(0, 8)}-${d.slice(8, 14)}`;
+}
+
+/** Pending file format of SPEC 4.7, accepted unchanged by `/sync`. */
+export function pendingFile(entries, now) {
+  return { version: 1, exportedAt: now.iso.slice(0, 19) + OFFSET, entries: sortEntries(entries) };
+}
+
+// ---------------------------------------------------------------- table sorting
+
+export const SORT_KEYS = ['date', 'category', 'minutes', 'detail'];
+
+/**
+ * Pure, stable sort for the log table. key: date | category | minutes | detail; dir: asc | desc.
+ * `date` orders by (date, createdAt) in the given direction; other keys break ties newest first.
+ */
+export function sortForTable(entries, key = 'date', dir = 'desc') {
+  const sign = dir === 'asc' ? 1 : -1;
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const detail = (e) => String(e.subject ?? e.type ?? e.activity ?? '').toLowerCase();
+  const primary = { date: (e) => e.date, category: (e) => e.category, minutes: (e) => e.minutes, detail }[key] || ((e) => e.date);
+  const k = key in { date: 1, category: 1, minutes: 1, detail: 1 } ? key : 'date';
+  return [...entries].sort((a, b) => {
+    const p = sign * cmp(primary(a), primary(b));
+    if (p) return p;
+    if (k === 'date') return sign * cmp(a.createdAt, b.createdAt);
+    return -cmp(a.date, b.date) || -cmp(a.createdAt, b.createdAt);
+  });
+}
