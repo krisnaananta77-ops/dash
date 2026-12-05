@@ -62,3 +62,22 @@
 **Nits (open):** the subject select is cropped ("Loss Mc…") in the 4-column desktop quick-add row. Heatmap cells on a phone are 44px tall but only about 21px wide.
 
 **Next:** Stage 4, export verification (open the xlsx with a script). Then Stage 5 deploy, enabling Pages and testing a live push with `/log` + `/undo`. Then Stage 6 QA.
+
+## 2026-12-05: Android PWA + glass UI, Pages live
+- **Request (Krisna):** an Android-accessible version, plus Liquid-Glass-style transitions.
+- **Pages:** turned on from main at `/`. Live at https://krisnaananta77-ops.github.io/daily-progress/ (build 23eb805: site 200, data JSON 200).
+- **Sonnet built:**
+  - manifest, icons (`scripts/make-icons.py`) and `sw.js`. Data is network-first, the shell is network-first with a 4 s timeout, and cdnjs is cache-first.
+  - Update toast and offline banner.
+  - `+ Log` FAB on phones.
+  - Glass cards and header, colour blobs, sliding category pill, press springs, and view transitions.
+  - Full reduced-motion off switch, and a no-backdrop-filter fallback.
+  - Fixed the 2 nits: the cropped subject select, and the narrow heatmap cells on a phone (they now scroll inside the card).
+  - Tests: 218/218.
+- **Opus verified on the live https site at 412x915:**
+  - The SW is activated and controls the page, and cache `dp-v1` exists.
+  - The manifest and all 3 icons return 200.
+  - No horizontal overflow; glass blur applied.
+  - The empty state renders.
+- **Not verified:** a real Android install prompt, maskable icon rendering, offline mode on a device, and reduced motion emulated live.
+- **Open:** one real `/log` + `/undo` on live data to test the push path (Stage 5 remainder). Then Stage 4 export check and Stage 6 QA.

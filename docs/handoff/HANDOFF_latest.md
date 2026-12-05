@@ -17,7 +17,7 @@ Krisna's free daily-progress dashboard (study, exercise, career prep). It runs o
 ## Next tasks (in order)
 1. **Set up the working folder.** Clone the repo into a permanent folder and open Claude Code there, so the `.claude/commands/` slash commands load: `gh repo clone krisnaananta77-ops/daily-progress`. Done when `/today` runs.
 2. **Stage 4, export.** Run `node scripts/cli.js export --data tests/fixtures/sample-progress.json --now 2026-12-05T12:00:00+07:00 --no-git`, then open the xlsx with a separate script (e.g. Python openpyxl). Done when the sheets are exactly Log / Daily Summary / Weekly Summary with 10 / 8 / 2 rows, and the CSV has a BOM.
-3. **Stage 5, deploy.** Run `gh api -X POST repos/krisnaananta77-ops/daily-progress/pages -f "source[branch]=main" -f "source[path]=/"`. Then check that https://krisnaananta77-ops.github.io/daily-progress/ loads. Then do one real `/log` plus `/undo` to test the live commit and push path (it has only been tested in temp repos so far).
+3. **Stage 5 remainder.** Pages is already live (commit 23eb805), with the SW verified. Still to do: one real `/log` + `/undo` to test the live push path, then check that the site shows the entry within about 1 min.
 4. **Stage 6, QA.**
    - Check 375px and the empty state.
    - Load 1 year of dummy data through `?data=` and check performance.
