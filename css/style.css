@@ -300,25 +300,54 @@ code { background: var(--tile); }
   transform: translateX(calc(var(--i) * 100%));
 }
 
-/* floating "+ Add time" button (phones): a pill so the label fits on one line */
-.fab {
-  display: none; position: fixed; z-index: 15; height: 52px; padding: 0 20px; border-radius: 26px; white-space: nowrap;
-  right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
-  align-items: center; justify-content: center; text-decoration: none; font-weight: 800; font-size: .85rem; color: var(--text);
-  background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi), 0 8px 24px rgba(0, 0, 0, .22);
-}
-.fab.away { opacity: 0; transform: scale(.8); visibility: hidden; pointer-events: none; }
+/* phone dock (Liquid Glass): the four sections as symbols in a floating glass capsule,
+   with a round "+ Add time" lens beside it. Replaces the header tabs at <= 700px. */
+.dock { display: none; }
 @media (max-width: 700px) {
-  .fab { display: flex; }
-  main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
-  .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .top .tabs { display: none; }
+  .top { padding-bottom: 12px; }
+  .dock {
+    display: flex; gap: 12px; align-items: center; position: fixed; z-index: 15; pointer-events: none;
+    left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .dock-bar, .dock-add {
+    position: relative; pointer-events: auto; height: 64px; border-radius: 32px; isolation: isolate;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 55%, rgba(255, 255, 255, .06)), rgba(26, 28, 33, .5);
+    -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.08); backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 12px 32px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+  }
+  /* specular rim: bright where light hits the top-left and bottom-right edges, clear elsewhere */
+  .dock-bar::before, .dock-add::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+    background: linear-gradient(150deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .06) 35%, rgba(255, 255, 255, .02) 65%, rgba(255, 255, 255, .3));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .dock-bar { flex: 1 1 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; --i: 0; }
+  .dock-bar:has([data-view=planner][aria-current]) { --i: 1; }
+  .dock-bar:has([data-view=log][aria-current]) { --i: 2; }
+  .dock-bar:has([data-view=goals][aria-current]) { --i: 3; }
+  /* the lens: a lighter glass drop that slides under the active symbol */
+  .dock-lens {
+    position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 26px; pointer-events: none;
+    background: radial-gradient(90% 70% at 50% 0%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .08) 70%), rgba(255, 255, 255, .06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .08), 0 4px 14px rgba(0, 0, 0, .25);
+    transform: translateX(calc(var(--i) * 100%));
+  }
+  .dock-bar .tab { z-index: 1; display: grid; place-items: center; min-height: 52px; padding: 0; border-radius: 26px; color: var(--muted); }
+  .dock-bar .tab::before, .dock-bar .tab::after { content: none; }
+  .dock-bar .tab[aria-current=page] { color: var(--text); }
+  .dock-bar svg, .dock-add svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .dock-add { flex: 0 0 64px; width: 64px; display: grid; place-items: center; color: var(--text); text-decoration: none; }
+  .dock-add svg { width: 28px; height: 28px; stroke-width: 2.2; }
+  main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
 .toast.update { pointer-events: auto; border: 0; font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; }
 
 /* fallback without backdrop-filter: solid surfaces */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card, .top, .fab { background: var(--glass-solid); }
+  .card, .top { background: var(--glass-solid); }
+  .dock-bar, .dock-add { background: #1b1d21; }
   .blob { opacity: calc(var(--blob-a) / 2); }
 }
 
@@ -608,12 +637,14 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
   @keyframes tab-line { from { transform: scaleX(0); } }
   @keyframes fade-in { from { opacity: 0; } }
   .glow-bar .fill { transition: transform .7s var(--ease-out); }
-  .btn, .chip-btn, .chip, .badge, .fab, .th-btn, .heat-cell, .skip, .pl-day, .pl-del { transition: transform .35s var(--spring), background-color .2s, opacity .2s; }
-  .btn:active, .chip-btn:active, .chip:active, .badge:active, .fab:active, .th-btn:active, .heat-cell:active { transform: scale(.96); transition-duration: .08s; }
+  .btn, .chip-btn, .chip, .badge, .th-btn, .heat-cell, .skip, .pl-day, .pl-del { transition: transform .35s var(--spring), background-color .2s, opacity .2s; }
+  .btn:active, .chip-btn:active, .chip:active, .badge:active, .th-btn:active, .heat-cell:active { transform: scale(.96); transition-duration: .08s; }
   .pill { transition: transform .45s var(--spring), border-color .3s, background .3s; }
   .bar .fill { transition: width .6s var(--spring); }
-  .fab { transition: transform .35s var(--spring), opacity .25s, visibility 0s; }
-  .fab.away { transition: transform .25s ease, opacity .25s, visibility 0s linear .25s; }
+  .dock-lens { transition: transform .5s var(--spring); }
+  .dock-bar .tab { transition: color .25s ease, transform .35s var(--spring); }
+  .dock-add { transition: transform .35s var(--spring); }
+  .dock-bar .tab:active, .dock-add:active { transform: scale(.9); transition-duration: .08s; }
   .card { animation: card-in .55s var(--spring) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
   .toast { animation: rise .25s var(--spring); }
   @keyframes card-in { from { opacity: 0; transform: translateY(14px); } }

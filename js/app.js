@@ -527,9 +527,6 @@ function setupQuickAddAccess() {
   if (location.hash === '#quick-add') goQuickAdd();
   window.addEventListener('hashchange', () => { if (location.hash === '#quick-add') goQuickAdd(); });
   fab.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => fab.classList.toggle('away', entry.isIntersecting), { threshold: 0.15 }).observe($('quick-add'));
-  }
 }
 
 // ---------------------------------------------------------------- service worker
