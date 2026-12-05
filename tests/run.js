@@ -1199,14 +1199,18 @@ t('terms: normalizeTerms drops junk; configAccepting lets a synced entry through
 });
 t('Today and Progress say the week change the same way, in hours', async () => {
   const U = await import('../js/ui.js');
-  const r = S.weekReport(fixtureData().entries, '2026-12-05', '2026-12-05', CONFIG);
-  const p = S.progressSummary(fixtureData().entries, '2026-12-05');
-  assert.equal(U.vsLastWeek(r.compare.delta, r.compare.lastMinutes), '+7h 25m vs last week');
-  assert.equal(U.vsLastWeek(p.week.delta, p.week.lastMinutes), '+7h 25m vs last week');
+  // the dashboard counts Study and Career only; the 75 min of Exercise this week stays out
+  const tracked = U.trackedOnly(fixtureData().entries);
+  assert.ok(tracked.every((e) => e.category !== 'exercise'));
+  const r = S.weekReport(tracked, '2026-12-05', '2026-12-05', CONFIG);
+  const p = S.progressSummary(tracked, '2026-12-05');
+  assert.equal(U.vsLastWeek(r.compare.delta, r.compare.lastMinutes), '+6h 10m vs last week');
+  assert.equal(U.vsLastWeek(p.week.delta, p.week.lastMinutes), '+6h 10m vs last week');
   assert.equal(U.vsLastWeek(-30, 90), '−30m vs last week');
   assert.equal(U.vsLastWeek(0, 40), 'same as last week');
   assert.equal(U.vsLastWeek(0, 0), 'nothing last week either');
-  assert.equal(U.fmtHM(r.totals.total), '8h 15m');
+  assert.equal(U.fmtHM(r.totals.total), '7h');
+  assert.equal(r.totals.total, r.days.reduce((s, d) => s + d.totals.study + d.totals.career, 0));
 });
 
 for (const { name, fn } of tests) {

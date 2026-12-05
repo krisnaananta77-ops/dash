@@ -1,7 +1,7 @@
 // Planning: weekly goals + targets, and daily task lists. Stored in this browser (localStorage) and, when
 // signed in, in the private user_state row (js/cloud.js); never in data/progress.json, so it stays out of the public repo.
 import { WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport, planStatus } from './store.js';
-import { el, clear, CAT_LABEL, prettyDate, UI_CATS, fmtHM } from './ui.js';
+import { el, clear, CAT_LABEL, prettyDate, UI_CATS, fmtHM, trackedOnly } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDate = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
@@ -97,7 +97,7 @@ export function initPlanner(root, ctx) {
     const today = ctx.getToday();
     const d = ui.day;
     const tasks = data.days[d] || [];
-    const entries = ctx.getEntries();
+    const entries = trackedOnly(ctx.getEntries());
     // The weekly plan from settings (config.plan) is part of the day too: Today's plan card shows it, so this list must as well.
     const routine = planStatus(entries, d, ctx.getConfig()).filter((p) => p.item.category !== 'exercise');
     const logged = entries.filter((e) => e.date === d).reduce((s, e) => s + e.minutes, 0);

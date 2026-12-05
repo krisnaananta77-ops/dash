@@ -7,6 +7,8 @@ import {
 export const CAT_LABEL = { study: 'Study', exercise: 'Exercise', career: 'Career' };
 /** Categories the dashboard offers. Exercise stays readable in old entries and the CLI, but is no longer offered or tracked here. */
 export const UI_CATS = CATEGORIES.filter((c) => c !== 'exercise');
+/** Entries the dashboard counts in totals, charts and streaks (UI_CATS only). */
+export const trackedOnly = (entries) => entries.filter((e) => UI_CATS.includes(e.category));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function el(tag, props = {}, ...kids) {

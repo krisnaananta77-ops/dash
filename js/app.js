@@ -5,7 +5,7 @@ import {
   mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
 } from './store.js';
 import {
-  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek,
+  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly,
   initGlassHover,
 } from './ui.js';
 import { createCloud } from './cloud.js';
@@ -241,6 +241,8 @@ export function render() {
   const today = now.date;
   const { config } = state;
   const all = combine(state.committed, state.pending);
+  // Totals, charts and streaks count only what the dashboard tracks (Study, Career). Old Exercise entries stay in History and exports.
+  const tracked = trackedOnly(all);
   const committedIds = new Set(state.committed.map((e) => e.id));
   const localIds = new Set(state.pending.filter((e) => !committedIds.has(e.id)).map((e) => e.id));
   const cloudOn = signedIn();
@@ -253,21 +255,21 @@ export function render() {
   if (!state.day || state.day > today) state.day = today;
   const day = state.day;
   document.body.dataset.date = prettyDate(today) + ' ' + today.slice(0, 4);
-  const totals = dayTotals(all, day);
+  const totals = dayTotals(tracked, day);
   const goals = dayGoals(all, day, config);
   const done = goals.filter((g) => g.state === 'done').length;
   renderDayline({ num: $('day-num'), mon: $('day-mon'), label: $('day-label'), goals: $('goals-done'), next: $('day-next') }, { day, today, done, total: goals.length });
-  const week = weekReport(all, today, today, config);
+  const week = weekReport(tracked, today, today, config);
   const deep = {};
   for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
   renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets, deep, empty });
   const deepToday = (deep.study || 0) + (deep.career || 0);
   deepWork?.setTodayDeep(deepToday ? `${fmtHM(deepToday)} logged ${day === today ? 'today' : 'this day'}` : '');
   renderTimeline($('timeline'), $('tl-count'), goals, day === today);
-  renderStreaks($('streaks'), streaks(all, today));
-  const sum = progressSummary(all, today);
+  renderStreaks($('streaks'), streaks(tracked, today));
+  const sum = progressSummary(tracked, today);
   renderSummary($('summary'), sum);
-  renderByItem($('by-item'), timeByItem(all.filter((e) => e.category !== 'exercise'), sum.monthFrom, today), 'No time this month yet.');
+  renderByItem($('by-item'), timeByItem(tracked, sum.monthFrom, today), 'No time this month yet.');
   renderWeekFoot($('week-foot'), week);
   const trend = $('week-trend');
   const c = week.compare;
@@ -276,10 +278,9 @@ export function render() {
   trend.classList.toggle('down', c.delta < 0);
   if (document.body.dataset.active === 'overview') {
     $('view-title').textContent = prettyDate(today);
-    const todayMin = dayTotals(all, today).total;
   }
   const targetSum = config.targets.study + config.targets.career;
-  renderHeatmap($('heatmap'), heatCells(all, today, 12, config), targetSum);
+  renderHeatmap($('heatmap'), heatCells(tracked, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
   $('week-total').textContent = `Total: ${fmtHM(week.totals.total)}`;
   const peak = week.days.reduce((a, d) => (d.totals.total > (a ? a.totals.total : 0) ? d : a), null);
