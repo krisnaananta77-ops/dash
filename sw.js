@@ -1,6 +1,6 @@
 // Service worker: app shell works offline, data is network-first. Bump CACHE when the shell list changes.
 // All URLs are relative to this file so the app works under /dash/ (any project-site subpath).
-const CACHE = 'dp-v23';
+const CACHE = 'dp-v24';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/account.js', 'js/app.js', 'js/charts.js', 'js/cloud-config.js', 'js/cloud.js', 'js/export.js', 'js/overview.js', 'js/planner.js', 'js/store.js', 'js/ui.js',
@@ -11,7 +11,7 @@ const SHELL_URLS = new Set(SHELL.map((p) => new URL(p, SCOPE).href));
 const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (event) => {
-  // No skipWaiting here: the page asks for it (SKIP_WAITING) when the user taps the update toast.
+  // No skipWaiting here: the page asks for it (SKIP_WAITING) when the app is hidden or the user taps Reload.
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((p) => new Request(p, { cache: 'reload' })))));
 });
 

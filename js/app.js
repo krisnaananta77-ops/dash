@@ -531,17 +531,34 @@ function setupSaveSheet() {
 
 // ---------------------------------------------------------------- service worker
 
-function showUpdateToast(worker) {
-  if ($('toasts').querySelector('.update')) return;
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'toast update';
-  b.textContent = 'Update ready \u2014 tap to reload';
-  b.addEventListener('click', () => {
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-    worker.postMessage({ type: 'SKIP_WAITING' });
-  });
-  $('toasts').append(b);
+// Updates apply quietly: when the app goes to the background, the new version takes over and the page
+// reloads unseen. A small top banner shows at most once every 3 days, hides itself after 6 s.
+const UPDATE_NOTE_KEY = 'dp.updatenote.v1';
+
+function applyUpdate(worker) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+  worker.postMessage({ type: 'SKIP_WAITING' });
+}
+
+function offerUpdate(worker) {
+  if (offerUpdate.bound) return;
+  offerUpdate.bound = true;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) applyUpdate(worker); });
+  const today = clock().date;
+  const last = store.get(UPDATE_NOTE_KEY);
+  if (last && addDays(last, 3) > today) return;
+  store.set(UPDATE_NOTE_KEY, today);
+  const note = document.createElement('div');
+  note.className = 'update-note';
+  note.setAttribute('role', 'status');
+  note.innerHTML = '<span class="un-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></span>'
+    + '<span class="un-t">New version</span><button type="button" class="un-go">Reload</button>'
+    + '<button type="button" class="un-x" aria-label="Dismiss">×</button>';
+  const close = () => { note.classList.add('out'); setTimeout(() => note.remove(), 320); };
+  note.querySelector('.un-go').addEventListener('click', () => applyUpdate(worker));
+  note.querySelector('.un-x').addEventListener('click', close);
+  setTimeout(close, 6000);
+  document.body.append(note);
 }
 
 async function registerServiceWorker() {
@@ -549,7 +566,7 @@ async function registerServiceWorker() {
   if (!('serviceWorker' in navigator) || !secure) return;
   try {
     const reg = await navigator.serviceWorker.register('./sw.js');
-    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) showUpdateToast(reg.waiting); };
+    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting); };
     offer();
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
