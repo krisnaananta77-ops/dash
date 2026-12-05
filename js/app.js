@@ -5,7 +5,7 @@ import {
   mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
 } from './store.js';
 import {
-  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly,
+  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
   initGlassHover,
 } from './ui.js';
 import { createCloud } from './cloud.js';
@@ -115,6 +115,30 @@ export function updateEntry(entry) {
   if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending(state.pending.map((e) => (e.id === entry.id ? entry : e)));
   renderAnimated();
 }
+// Remove with Undo: the entry hides at once and is really removed when the Undo toast ends.
+// Leaving the app (or exporting) finishes any waiting removal straight away.
+const UNDO_MS = 6000;
+const removing = new Map(); // id -> timer
+function finishRemove(id) { clearTimeout(removing.get(id)); removing.delete(id); removePending(id); }
+function flushRemovals() { for (const id of [...removing.keys()]) finishRemove(id); }
+function removeWithUndo(id) {
+  const e = combine(state.committed, state.pending).find((x) => x.id === id);
+  if (!e || removing.has(id)) return;
+  removing.set(id, setTimeout(() => finishRemove(id), UNDO_MS));
+  renderAnimated();
+  toast(`Removed ${fmtHM(e.minutes)} of ${CAT_LABEL_SHORT[e.category]} on ${prettyDate(e.date)}.`, 'ok', {
+    label: 'Undo', ms: UNDO_MS,
+    onClick: () => {
+      if (!removing.has(id)) return;
+      clearTimeout(removing.get(id)); removing.delete(id);
+      renderAnimated();
+      toast('Restored.');
+    },
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushRemovals(); });
+window.addEventListener('pagehide', flushRemovals);
+
 export function removePending(id) {
   if (signedIn()) { cloud.remove(id); refreshSources(); } else savePending(state.pending.filter((e) => e.id !== id));
   renderAnimated();
@@ -240,7 +264,7 @@ export function render() {
   const now = clock();
   const today = now.date;
   const { config } = state;
-  const all = combine(state.committed, state.pending);
+  const all = combine(state.committed, state.pending).filter((e) => !removing.has(e.id));
   // Totals, charts and streaks count only what the dashboard tracks (Study, Career). Old Exercise entries stay in History and exports.
   const tracked = trackedOnly(all);
   const committedIds = new Set(state.committed.map((e) => e.id));
@@ -290,7 +314,7 @@ export function render() {
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
-  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit }, removePending,
+  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit }, removeWithUndo,
     all.length === 0 ? 'Nothing here yet. Add your time above.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
@@ -382,7 +406,11 @@ function renderAccountCard() {
     syncNow: () => cloud.sync({ full: true }),
     async signOut() {
       const w = cloud.status().waiting;
-      if (w && !window.confirm(`${w} change(s) have not reached your account yet and will be lost on this device. Sign out anyway?`)) return;
+      if (w && !(await confirmSheet({
+        title: 'Sign out?',
+        text: `${w} ${w === 1 ? 'change has' : 'changes have'} not reached your account yet. Signing out deletes ${w === 1 ? 'it' : 'them'} from this device.`,
+        ok: 'Sign out anyway', danger: true,
+      }))) return;
       await cloud.signOut();
       refreshSources();
       render();
@@ -444,8 +472,9 @@ function bindFilters() {
 }
 
 function bindData() {
-  const all = () => combine(state.committed, state.pending);
+  const all = () => { flushRemovals(); return combine(state.committed, state.pending); };
   $('btn-pending').addEventListener('click', () => {
+    flushRemovals();
     if (!state.pending.length) return;
     const name = downloadPending(state.pending, clock());
     toast(`Downloaded ${name}. Run /sync in Claude Code to merge it.`);

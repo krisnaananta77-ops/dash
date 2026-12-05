@@ -388,6 +388,17 @@ code { background: var(--tile); }
 .sheet .submit-row .btn { flex: 1 1 0; min-height: 48px; }
 .sheet .form-err:empty { display: none; }
 .sheet .form-err { flex-basis: 100%; }
+/* confirm popup: same glass sheet, short; the risky choice is the red button */
+@media (min-width: 701px) { .sheet.confirm { width: min(420px, calc(100% - 32px)); } }
+.sheet.confirm h2 { margin-bottom: 8px; }
+.confirm-text { color: var(--muted); margin: 0 0 20px; }
+.btn.danger { background: var(--err-bg); color: var(--err); border-color: rgba(255, 138, 128, .45); box-shadow: none; }
+.btn.danger:hover { background: #4a1d1b; opacity: 1; }
+/* toast with one action (Undo) */
+.toast.has-action { display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 16px; pointer-events: auto; }
+.toast-act { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, .08); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.toast-act:hover { background: rgba(0, 0, 0, .14); }
+.toast-act:focus-visible { outline-color: var(--bg); outline-offset: -3px; }
 @media (max-width: 700px) {
   .sheet { width: 100%; max-width: none; margin: auto 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0; max-height: 92svh; }
 }

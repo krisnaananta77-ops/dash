@@ -135,11 +135,40 @@ export function initGlassHover() {
 
 // ---------------------------------------------------------------- toast and banners
 
-export function toast(msg, kind = 'ok') {
+/** action = {label, onClick, ms}: adds one button (e.g. Undo) and keeps the toast for ms. */
+export function toast(msg, kind = 'ok', action) {
   const host = document.getElementById('toasts');
-  const t = el('p', { class: `toast ${kind}`, text: msg });
+  const t = el('p', { class: `toast ${kind}${action ? ' has-action' : ''}` }, el('span', { text: msg }));
+  let timer = 0;
+  if (action) {
+    t.append(el('button', {
+      type: 'button', class: 'toast-act', text: action.label,
+      onclick: () => { clearTimeout(timer); t.remove(); action.onClick(); },
+    }));
+  }
   host.append(t);
-  setTimeout(() => t.remove(), kind === 'error' ? 7000 : 4000);
+  timer = setTimeout(() => t.remove(), action?.ms ?? (kind === 'error' ? 7000 : 4000));
+}
+
+/**
+ * Glass confirm popup (same look as the save sheet) instead of the browser's plain confirm box.
+ * Resolves true only on the OK button; Cancel, Escape and a tap outside resolve false. Cancel has focus first.
+ */
+let confirmCount = 0;
+export function confirmSheet({ title, text, ok, cancel = 'Cancel', danger = false }) {
+  return new Promise((resolve) => {
+    const id = `cf-${++confirmCount}`;
+    let result = false;
+    const d = el('dialog', { class: 'sheet confirm', 'aria-labelledby': `${id}-h`, 'aria-describedby': `${id}-p` });
+    const no = el('button', { type: 'button', class: 'btn ghost', text: cancel, onclick: () => d.close() });
+    const yes = el('button', { type: 'button', class: `btn ${danger ? 'danger' : 'primary'}`, text: ok, onclick: () => { result = true; d.close(); } });
+    d.append(el('h2', { id: `${id}-h`, text: title }), el('p', { id: `${id}-p`, class: 'confirm-text', text }), el('div', { class: 'submit-row' }, no, yes));
+    d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
+    d.addEventListener('close', () => { d.remove(); resolve(result); });
+    document.body.append(d);
+    d.showModal();
+    no.focus();
+  });
 }
 
 export function banner(host, id, text, kind = 'warn') {
@@ -187,7 +216,7 @@ export function renderTable(root, entries, marks, onRemove, emptyText, sort, onS
       tags.append(el('button', {
         type: 'button', class: 'btn small ghost', text: 'Remove', 'data-id': e.id,
         'aria-label': `Remove: ${e.date} ${e.category} ${e.minutes} minutes`,
-        onclick: () => { if (!onEdit || window.confirm(`Remove ${e.minutes} min on ${e.date}?`)) onRemove(e.id); },
+        onclick: () => onRemove(e.id),
       }));
     }
     rows.append(el('tr', { class: `row c-${e.category}`, style: `view-transition-name:r${String(e.id).replace(/[^a-zA-Z0-9_-]/g, '')}` },
