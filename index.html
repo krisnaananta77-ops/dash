@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131411" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Daily Progress</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
@@ -20,26 +23,84 @@
 <a class="skip" href="#quick-add">Skip to quick add</a>
 
 <header class="top">
-  <h1>Daily Progress</h1>
-  <span class="today-date" id="today-date"></span>
+  <p class="brand">Dashboard</p>
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" class="tab" data-view="overview" aria-current="page">Overview</button>
+    <button type="button" class="tab" data-view="planner">Planner</button>
+    <button type="button" class="tab" data-view="projects">Projects</button>
+    <button type="button" class="tab" data-view="goals">Goals</button>
+  </nav>
   <a class="badge" id="pending-badge" href="#data">Pending 0</a>
 </header>
 
 <div id="banners" class="banners"></div>
 
 <main id="main">
-  <div class="cols"><div class="col">
-  <section class="card area-today" id="today" aria-labelledby="h-today">
-    <div class="today-head">
-      <h2 id="h-today">Today</h2>
-      <p class="big"><span id="today-total">0</span><span class="unit"> min</span></p>
+  <div class="hero">
+    <div class="hero-title">
+      <p class="eyebrow" id="view-eyebrow">Your daily progress</p>
+      <h1 id="view-title">Today at a glance</h1>
     </div>
-    <ul class="bars" id="today-bars"></ul>
-    <h3 class="sub">Plan</h3>
-    <ul class="plan" id="today-plan"></ul>
-  </section>
+    <div class="hero-status only-overview" aria-live="polite">
+      <span class="status-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7 12.5 3.2 3L17 9"/></svg></span>
+      <div><p class="status-t" id="status-title">Keep it going!</p><p class="status-s" id="status-sub"></p></div>
+    </div>
+    <div class="hero-actions only-overview">
+      <a class="plus-link js-quickadd" href="#quick-add"><span class="plus" aria-hidden="true">+</span>Add entry</a>
+      <button type="button" class="btn steel js-goto" data-goto="planner">Open planner</button>
+    </div>
+  </div>
 
-  <section class="card area-add" id="quick-add" aria-labelledby="h-add" tabindex="-1">
+  <div class="view" data-view="overview">
+    <div class="dayline" id="today">
+      <div class="datebox"><b id="day-num">5</b><span id="day-mon">Dec</span></div>
+      <p class="day-goals"><span class="muted" id="day-label">Your daily goals</span> <b id="goals-done">0/0</b> completed</p>
+      <div class="day-nav">
+        <button type="button" class="btn icon round" id="day-prev" aria-label="Previous day"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg></button>
+        <button type="button" class="btn icon round" id="day-next" aria-label="Next day"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
+      </div>
+    </div>
+
+    <div class="glow-row">
+      <section class="glow g-deep" id="deep-work" aria-labelledby="h-deep">
+        <h2 id="h-deep">Deep Work Time</h2>
+        <button type="button" class="dw-toggle" id="dw-toggle" aria-label="Start deep work timer"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M7 5v10l8-5z"/><path class="i-pause" d="M7 5v10M13 5v10"/></svg></button>
+        <p class="glow-num" id="dw-time">0m</p>
+        <div class="dw-actions">
+          <button type="button" class="link-btn" id="dw-log">Log it</button>
+          <button type="button" class="link-btn" id="dw-reset">Reset</button>
+        </div>
+      </section>
+      <section class="glow g-study c-study" aria-labelledby="h-g-study"><h2 id="h-g-study">Study</h2><div class="glow-foot" data-cat="study"></div></section>
+      <section class="glow g-exercise c-exercise" aria-labelledby="h-g-exercise"><h2 id="h-g-exercise">Exercise</h2><div class="glow-foot" data-cat="exercise"></div></section>
+      <section class="glow g-career c-career" aria-labelledby="h-g-career"><h2 id="h-g-career">Career</h2><div class="glow-foot" data-cat="career"></div></section>
+    </div>
+
+    <div class="pair wide-left">
+      <section class="card area-chart" aria-labelledby="h-chart">
+    <div class="card-head">
+      <h2 id="h-chart">This week</h2>
+      <span class="pill-note dark" id="week-total">Total: 0 min</span>
+    </div>
+    <span class="pill-note light" id="week-peak" hidden>Peak: Mon</span>
+    <div class="chart-wrap" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
+  </section>
+      <section class="card area-heat" aria-labelledby="h-heat">
+    <h2 id="h-heat">Last 12 weeks</h2>
+    <div id="heatmap"></div>
+  </section>
+    </div>
+
+    <section class="card area-timeline" aria-labelledby="h-timeline">
+      <div class="card-head">
+        <h2 id="h-timeline">Daily Plan <span class="head-sub" id="tl-count">0 tasks for today</span></h2>
+        <button type="button" class="link-btn underline js-goto" data-goto="planner">Add a task</button>
+      </div>
+      <ul class="tl" id="timeline"></ul>
+    </section>
+
+    <div class="pair">
+      <section class="card area-add" id="quick-add" aria-labelledby="h-add" tabindex="-1">
     <h2 id="h-add">Quick add</h2>
     <form id="add-form" novalidate autocomplete="off">
       <fieldset class="chips cat-chips">
@@ -80,49 +141,49 @@
       </div>
     </form>
   </section>
-
-  </div>
-  <div class="col">
-  <section class="card area-chart" aria-labelledby="h-chart">
-    <h2 id="h-chart">Week, Monday to Sunday</h2>
-    <div class="chart-wrap" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
-  </section>
-
-  <section class="card area-heat" aria-labelledby="h-heat">
-    <h2 id="h-heat">Last 12 weeks</h2>
-    <div id="heatmap"></div>
-  </section>
-  </div></div>
-
-  <section class="card area-streaks" aria-labelledby="h-streaks">
+      <div class="stack">
+        <section class="card area-streaks" aria-labelledby="h-streaks">
     <h2 id="h-streaks">Streaks</h2>
     <ul class="streaks" id="streaks"></ul>
   </section>
-
-  <section class="card area-insights" aria-labelledby="h-insights">
+        <section class="card area-insights" aria-labelledby="h-insights">
     <h2 id="h-insights">This week</h2>
     <div id="insights" class="insights"></div>
   </section>
+      </div>
+    </div>
 
-  <section class="card area-log" aria-labelledby="h-log">
+    <section class="card area-log" aria-labelledby="h-log">
     <h2 id="h-log">Log</h2>
     <div class="filters">
-      <label>Category
-        <select id="flt-cat"><option value="">All</option><option value="study">Study</option><option value="exercise">Exercise</option><option value="career">Career</option></select>
-      </label>
-      <label>From <input id="flt-from" type="date"></label>
-      <label>To <input id="flt-to" type="date"></label>
-      <label>Sort
+      <div class="fld fld-cat">
+        <span class="fld-l" id="l-flt-cat">Category</span>
+        <div class="chips seg" id="flt-cat" role="radiogroup" aria-labelledby="l-flt-cat" style="--n:4;--i:0">
+          <label class="chip"><input type="radio" name="flt-cat" value="" checked><span>All</span></label>
+          <label class="chip"><input type="radio" name="flt-cat" value="study"><span>Study</span></label>
+          <label class="chip"><input type="radio" name="flt-cat" value="exercise"><span>Exercise</span></label>
+          <label class="chip"><input type="radio" name="flt-cat" value="career"><span>Career</span></label>
+          <span class="pill" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="fld fld-from"><label class="fld-l" for="flt-from">From</label><input id="flt-from" type="date"></div>
+      <div class="fld fld-to"><label class="fld-l" for="flt-to">To</label><input id="flt-to" type="date"></div>
+      <div class="fld fld-sort"><label class="fld-l" for="flt-sort">Sort</label>
         <select id="flt-sort"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="longest">Longest</option><option value="shortest">Shortest</option><option value="category">Category</option></select>
-      </label>
-      <label>Search <input id="flt-q" type="search" placeholder="subject, topic, notes"></label>
+      </div>
+      <div class="fld fld-q"><label class="fld-l" for="flt-q">Search</label>
+        <span class="search-box"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="flt-q" type="search" placeholder="Subject, topic, notes"></span>
+      </div>
     </div>
-    <p class="muted" id="log-count" aria-live="polite"></p>
+    <div class="log-meta">
+      <p class="muted" id="log-count" aria-live="polite"></p>
+      <button type="button" class="btn small ghost" id="flt-clear" hidden>Clear filters</button>
+    </div>
     <div id="log-table"></div>
     <button type="button" class="btn" id="log-more" hidden>Show more</button>
   </section>
 
-  <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
+    <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
     <h2 id="h-data">Data</h2>
     <p>Pending in this browser: <strong id="data-pending">0</strong>. <span class="muted">Download the pending file, then run <code>/sync</code> in Claude Code to commit it.</span></p>
     <div class="btn-row">
@@ -131,6 +192,27 @@
       <button type="button" class="btn" id="btn-csv">Export CSV</button>
     </div>
   </section>
+  </div>
+
+  <div class="view" data-view="planner" hidden>
+  <section class="card area-plan" id="planning" aria-labelledby="h-plan">
+    <h2 id="h-plan">Planning</h2>
+  </section>
+  </div>
+
+  <div class="view" data-view="projects" hidden>
+    <section class="card area-soon" aria-labelledby="h-projects">
+      <h2 id="h-projects">Projects</h2>
+      <p class="soon">Nothing here yet. This tab is ready for project tracking in a later step.</p>
+    </section>
+  </div>
+
+  <div class="view" data-view="goals" hidden>
+    <section class="card area-soon" aria-labelledby="h-goals">
+      <h2 id="h-goals">Goals</h2>
+      <p class="soon">Nothing here yet. Weekly goals live in Planner for now.</p>
+    </section>
+  </div>
 </main>
 
 <a class="fab" id="fab" href="#quick-add">+ Log</a>

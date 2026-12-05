@@ -1,13 +1,15 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
   DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
-  heatCells, sortForTable, validateConfig, validateData, validateEntry, fileStamp,
+  heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
 } from './store.js';
 import {
-  renderToday, renderStreaks, renderInsights, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate,
+  renderStreaks, renderInsights, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate,
 } from './ui.js';
 import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
+import { initPlanner } from './planner.js';
+import { renderDayline, renderStatus, renderCatCards, renderTimeline, initDeepWork } from './overview.js';
 
 const PAGE = 50;
 const params = new URLSearchParams(location.search);
@@ -21,12 +23,15 @@ const testMode = rawData !== null || rawNow !== null;
 
 export const PENDING_KEY = testMode ? 'dp.pending.test.v1' : 'dp.pending.v1';
 export const LAST_KEY = 'dp.last.v1';
+export const DEEP_KEY = testMode ? 'dp.deep.test.v1' : 'dp.deep.v1';
+export const PLAN_KEY = testMode ? 'dp.plan.test.v1' : 'dp.plan.v1';
 
 const $ = (id) => document.getElementById(id);
 const clock = () => nowOverride || jakartaNow();
 
 export const state = {
   config: DEFAULT_CONFIG, committed: [], pending: [],
+  day: null,
   filters: { category: '', from: '', to: '', q: '' }, sort: { key: 'date', dir: 'desc' }, shown: PAGE,
 };
 
@@ -34,6 +39,7 @@ export const state = {
 const chartCanvas = document.getElementById('week-chart');
 let chartsReady = false;
 let quickAdd = null;
+let planner = null;
 let servedOffline = false;
 
 // ---------------------------------------------------------------- storage
@@ -147,7 +153,21 @@ function setSort(key) {
 }
 
 const tableEls = () => $('log-table');
-const todayEls = () => ({ total: $('today-total'), bars: $('today-bars'), plan: $('today-plan') });
+
+/** The day's goals: weekly-template items from config.plan plus Planner tasks. */
+function dayGoals(all, day, config) {
+  const items = planStatus(all, day, config).map((p) => ({
+    category: p.item.category,
+    text: `${p.item.subject || CAT_LABEL_SHORT[p.item.category]} · ${p.item.minutes} min`,
+    state: p.done ? 'done' : p.logged ? 'part' : 'todo',
+    note: p.done ? 'Done' : p.logged ? `${Math.min(p.logged, p.item.minutes)}/${p.item.minutes} min` : 'To do',
+  }));
+  for (const t of planner ? planner.tasksFor(day) : []) {
+    items.push({ category: t.category, text: t.minutes ? `${t.text} · ${t.minutes} min` : t.text, state: t.done ? 'done' : 'todo', note: t.done ? 'Done' : 'Planned' });
+  }
+  return items;
+}
+const CAT_LABEL_SHORT = { study: 'Study', exercise: 'Exercise', career: 'Career' };
 const dataEls = () => ({ badge: $('pending-badge'), count: $('data-pending'), pendingBtn: $('btn-pending'), csvBtn: $('btn-csv'), xlsxBtn: $('btn-xlsx') });
 
 export function render() {
@@ -158,14 +178,27 @@ export function render() {
   const committedIds = new Set(state.committed.map((e) => e.id));
   const pendingIds = new Set(state.pending.filter((e) => !committedIds.has(e.id)).map((e) => e.id));
 
-  $('today-date').textContent = prettyDate(today) + ' ' + today.slice(0, 4);
-  renderToday(todayEls(), { totals: dayTotals(all, today), targets: config.targets, plan: planStatus(all, today, config) });
+  if (!state.day || state.day > today) state.day = today;
+  const day = state.day;
+  document.body.dataset.date = prettyDate(today) + ' ' + today.slice(0, 4);
+  if (document.body.dataset.active && document.body.dataset.active !== 'overview') $('view-eyebrow').textContent = document.body.dataset.date;
+  const totals = dayTotals(all, day);
+  const goals = dayGoals(all, day, config);
+  const done = goals.filter((g) => g.state === 'done').length;
+  renderDayline({ num: $('day-num'), mon: $('day-mon'), label: $('day-label'), goals: $('goals-done'), next: $('day-next') }, { day, today, done, total: goals.length });
+  renderStatus({ title: $('status-title'), sub: $('status-sub') }, { done, total: goals.length, minutes: totals.total, isToday: day === today });
+  renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets });
+  renderTimeline($('timeline'), $('tl-count'), goals, day === today);
   renderStreaks($('streaks'), streaks(all, today));
   const week = weekReport(all, today, today, config);
   renderInsights($('insights'), week);
   const targetSum = config.targets.study + config.targets.exercise + config.targets.career;
   renderHeatmap($('heatmap'), heatCells(all, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
+  $('week-total').textContent = `Total: ${week.totals.total} min`;
+  const peak = week.days.reduce((a, d) => (d.totals.total > (a ? a.totals.total : 0) ? d : a), null);
+  $('week-peak').hidden = !peak;
+  if (peak) $('week-peak').textContent = `Peak: ${prettyDate(peak.date).split(' ')[0]}`;
 
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
@@ -177,6 +210,9 @@ export function render() {
   sel.selectedIndex = opt;
   $('log-count').textContent = all.length ? `Showing ${shown.length} of ${rows.length}${filtered ? ' matching' : ''} entries` : '';
   $('log-more').hidden = rows.length <= shown.length;
+
+  $('flt-clear').hidden = !filtered;
+  if (planner) planner.render();
 
   renderPendingBar(dataEls(), pendingIds.size, all.length > 0);
   if (all.length > 0) { $('btn-csv').disabled = false; $('btn-csv').title = ''; }
@@ -190,10 +226,25 @@ export function render() {
 // ---------------------------------------------------------------- events
 
 function bindFilters() {
-  const map = { 'flt-cat': 'category', 'flt-from': 'from', 'flt-to': 'to', 'flt-q': 'q' };
+  const map = { 'flt-from': 'from', 'flt-to': 'to', 'flt-q': 'q' };
   for (const [id, key] of Object.entries(map)) {
     $(id).addEventListener('input', (ev) => { state.filters[key] = ev.target.value.trim(); state.shown = PAGE; render(); });
   }
+  const seg = $('flt-cat');
+  const radios = [...seg.querySelectorAll('input')];
+  const setCat = (v) => {
+    state.filters.category = v;
+    radios.forEach((r, i) => { r.checked = r.value === v; if (r.checked) seg.style.setProperty('--i', String(i)); });
+    state.shown = PAGE;
+    render();
+  };
+  seg.addEventListener('change', (ev) => setCat(ev.target.value));
+  $('flt-clear').addEventListener('click', () => {
+    for (const id of Object.keys(map)) $(id).value = '';
+    state.filters.from = ''; state.filters.to = ''; state.filters.q = '';
+    setCat('');
+    radios[0].focus();
+  });
   $('flt-sort').addEventListener('change', (ev) => {
     const [, key, dir] = SORT_OPTIONS.find(([v]) => v === ev.target.value);
     state.sort = { key, dir };
@@ -226,7 +277,42 @@ function startCharts() {
 
 // ---------------------------------------------------------------- Android quick-add access (hash, floating button)
 
+// ---------------------------------------------------------------- top tabs (Overview, Planner, Projects, Goals)
+
+const VIEW_KEY = 'dp.view.v1';
+const VIEW_TITLES = { overview: 'Today at a glance', planner: 'Plan your days', projects: 'Projects', goals: 'Goals' };
+
+function showView(name) {
+  if (!VIEW_TITLES[name]) name = 'overview';
+  document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
+  document.querySelectorAll('.tab').forEach((t) => {
+    if (t.dataset.view === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  $('view-title').textContent = VIEW_TITLES[name];
+  $('view-eyebrow').textContent = name === 'overview' ? 'Your daily progress' : document.body.dataset.date || '';
+  document.body.dataset.active = name;
+  store.set(VIEW_KEY, name);
+}
+
+function setupTabs() {
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { showView(t.dataset.view); window.scrollTo({ top: 0 }); }));
+  // Links into the overview (#quick-add, #today, #data) switch back to it first.
+  const toOverview = () => { if (['#quick-add', '#today', '#data'].includes(location.hash)) showView('overview'); };
+  window.addEventListener('hashchange', toOverview);
+  $('pending-badge').addEventListener('click', () => showView('overview'));
+  document.querySelectorAll('.js-goto').forEach((b) => b.addEventListener('click', () => {
+    showView(b.dataset.goto);
+    if (b.dataset.goto === 'planner') planner?.openDay(state.day || clock().date);
+    window.scrollTo({ top: 0 });
+  }));
+  document.querySelectorAll('.js-quickadd').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); }));
+  $('day-prev').addEventListener('click', () => { state.day = addDays(state.day || clock().date, -1); render(); });
+  $('day-next').addEventListener('click', () => { state.day = addDays(state.day || clock().date, 1); render(); });
+  showView(location.hash && location.hash !== '#' ? 'overview' : store.get(VIEW_KEY) || 'overview');
+}
+
 function goQuickAdd() {
+  showView('overview');
   $('quick-add').scrollIntoView({ block: 'start' });
   quickAdd?.focusMinutes();
 }
@@ -290,6 +376,22 @@ export async function init() {
       toast(`Added ${entry.category} ${entry.minutes}m ${what} (pending: ${state.pending.length})`);
     },
   });
+  planner = initPlanner($('planning'), {
+    key: PLAN_KEY, store, getToday: () => clock().date, getConfig: () => state.config,
+    getEntries: () => combine(state.committed, state.pending), onError: (m) => toast(m, 'error'),
+    onChange: () => render(),
+  });
+  initDeepWork($('deep-work'), {
+    key: DEEP_KEY, store,
+    onLog(mins) {
+      goQuickAdd();
+      const m = $('f-minutes');
+      m.value = String(mins);
+      m.dispatchEvent(new Event('input', { bubbles: true }));
+      toast(`Deep work ${mins} min filled in. Pick the category and press Add entry.`);
+    },
+  });
+  setupTabs();
   render();
   document.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(i)));
   setupQuickAddAccess();

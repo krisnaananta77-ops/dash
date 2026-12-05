@@ -27,46 +27,6 @@ const fmt = (n) => String(Number.isFinite(n) ? n : 0);
 
 // ---------------------------------------------------------------- today
 
-const prevWidth = {};
-
-/** report = {totals, targets:{study,exercise,career}, plan:[{item,logged,done}]} */
-export function renderToday(root, report) {
-  const { totals, targets, plan } = report;
-  root.total.textContent = fmt(totals.total);
-  clear(root.bars);
-  const fills = [];
-  for (const c of CATEGORIES) {
-    const done = totals[c] || 0;
-    const target = targets[c] || 1;
-    const pct = Math.round((100 * done) / target);
-    root.bars.append(el('li', { class: `bar-row c-${c}` },
-      el('span', { class: 'bar-label', text: CAT_LABEL[c] }),
-      el('span', {
-        class: 'bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} progress`,
-        'aria-valuemin': '0', 'aria-valuemax': String(target), 'aria-valuenow': String(Math.min(done, target)),
-        'aria-valuetext': `${done} of ${target} minutes`,
-      }, el('span', { class: 'fill', style: `width:${prevWidth[c] ?? 0}%` })),
-      el('span', { class: 'bar-num' }, el('b', { text: fmt(done) }), `/${target}`, el('span', { class: 'pct', text: ` ${pct >= 100 ? '✓' : pct + '%'}` })),
-    ));
-    fills.push([c, Math.min(100, pct)]);
-  }
-  // Bars are rebuilt on every render, so start them at the previous width, force a reflow, then set the new one: the CSS transition animates the change.
-  const nodes = root.bars.querySelectorAll('.fill');
-  void root.bars.offsetWidth;
-  fills.forEach(([c, w], i) => { nodes[i].style.width = `${w}%`; prevWidth[c] = w; });
-  clear(root.plan);
-  if (!plan.length) root.plan.append(el('li', { class: 'muted', text: 'Nothing planned today.' }));
-  for (const p of plan) {
-    const label = `${CAT_LABEL[p.item.category]}${p.item.subject ? `: ${p.item.subject}` : ''} ${p.item.minutes}`;
-    root.plan.append(el('li', { class: `plan-item c-${p.item.category}${p.done ? ' done' : ''}` },
-      el('span', { class: 'tick', 'aria-hidden': 'true', text: p.done ? '✓' : '' }),
-      el('span', { class: 'sr', text: p.done ? 'Done: ' : 'To do: ' }),
-      el('span', { text: label }),
-      p.done ? null : el('span', { class: 'muted plan-prog', text: `(${Math.min(p.logged, p.item.minutes)}/${p.item.minutes})` }),
-    ));
-  }
-}
-
 export function renderStreaks(root, s) {
   clear(root);
   for (const [key, label] of [['study', 'Study'], ['exercise', 'Exercise'], ['career', 'Career'], ['all', 'All three']]) {

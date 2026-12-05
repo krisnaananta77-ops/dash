@@ -81,3 +81,12 @@
   - The empty state renders.
 - **Not verified:** a real Android install prompt, maskable icon rendering, offline mode on a device, and reduced motion emulated live.
 - **Open:** one real `/log` + `/undo` on live data to test the push path (Stage 5 remainder). Then Stage 4 export check and Stage 6 QA.
+
+## 2026-12-05 — UI redesign (Overview, Planner, glow cards)
+- Top bar: "Dashboard" text, tabs Overview / Planner / Projects / Goals, Pending badge. Projects and Goals are placeholders.
+- Dark-only palette (near-black, steel blue, amber, frost white) and the Figtree font from Google Fonts; falls back to the system font offline.
+- Overview: title + status row, day row with goals count and day arrows, glowing cards (Deep Work timer, Study, Exercise, Career), week chart with Total/Peak pills, 12-week heatmap, Daily Plan pills, then Quick add, Streaks, This week, Log, Data.
+- Planner: daily tasks and weekly targets/goals. Planner tasks and the Deep Work timer live in localStorage only (`dp.plan.v1`, `dp.deep.v1`), never in `progress.json`.
+- Log filters: segmented category switch, styled date/sort/search, Clear filters.
+- Android: tap highlight off, `touch-action: manipulation`, 16px inputs, dark manifest colours, tuned layout at 412px.
+- SW cache `dp-v3`; precaches `js/overview.js` and `js/planner.js`. Tests: 218/218.
