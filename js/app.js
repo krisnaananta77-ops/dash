@@ -5,7 +5,7 @@ import {
   mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
 } from './store.js';
 import {
-  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
+  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek,
   initGlassHover,
 } from './ui.js';
 import { createCloud } from './cloud.js';
@@ -224,12 +224,12 @@ const tableEls = () => $('log-table');
 function dayGoals(all, day, config) {
   const items = planStatus(all, day, config).filter((p) => p.item.category !== 'exercise').map((p) => ({
     category: p.item.category,
-    text: `${p.item.subject || CAT_LABEL_SHORT[p.item.category]} · ${p.item.minutes} min`,
+    text: `${p.item.subject || CAT_LABEL_SHORT[p.item.category]} · ${fmtHM(p.item.minutes)}`,
     state: p.done ? 'done' : p.logged ? 'part' : 'todo',
-    note: p.done ? 'Done' : p.logged ? `${Math.min(p.logged, p.item.minutes)}/${p.item.minutes} min` : 'To do',
+    note: p.done ? 'Done' : p.logged ? `${fmtHM(Math.min(p.logged, p.item.minutes))} of ${fmtHM(p.item.minutes)}` : 'To do',
   }));
   for (const t of planner ? planner.tasksFor(day).filter((x) => x.category !== 'exercise') : []) {
-    items.push({ category: t.category, text: t.minutes ? `${t.text} · ${t.minutes} min` : t.text, state: t.done ? 'done' : 'todo', note: t.done ? 'Done' : 'Planned' });
+    items.push({ category: t.category, text: t.minutes ? `${t.text} · ${fmtHM(t.minutes)}` : t.text, state: t.done ? 'done' : 'todo', note: t.done ? 'Done' : 'Planned' });
   }
   return items;
 }
@@ -272,7 +272,7 @@ export function render() {
   const trend = $('week-trend');
   const c = week.compare;
   trend.hidden = empty || c.lastMinutes === 0;
-  trend.textContent = `${c.pctText} vs last week`;
+  trend.textContent = vsLastWeek(c.delta, c.lastMinutes);
   trend.classList.toggle('down', c.delta < 0);
   if (document.body.dataset.active === 'overview') {
     $('view-title').textContent = prettyDate(today);
@@ -281,7 +281,7 @@ export function render() {
   const targetSum = config.targets.study + config.targets.career;
   renderHeatmap($('heatmap'), heatCells(all, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
-  $('week-total').textContent = `Total: ${week.totals.total} min`;
+  $('week-total').textContent = `Total: ${fmtHM(week.totals.total)}`;
   const peak = week.days.reduce((a, d) => (d.totals.total > (a ? a.totals.total : 0) ? d : a), null);
   $('week-peak').hidden = !peak;
   if (peak) $('week-peak').textContent = `Peak: ${prettyDate(peak.date).split(' ')[0]}`;

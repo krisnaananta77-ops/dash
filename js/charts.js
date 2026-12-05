@@ -1,6 +1,6 @@
 // Week chart (Chart.js, optional) and 12-week heatmap (plain DOM + CSS grid).
 import { WEEKDAY_NAMES } from './store.js';
-import { el, clear, CAT_LABEL, UI_CATS } from './ui.js';
+import { el, clear, CAT_LABEL, UI_CATS, fmtHM } from './ui.js';
 
 let chart = null;
 let lastCanvas = null;
@@ -12,9 +12,9 @@ function weekTable(report) {
   const head = el('tr', {}, el('th', { scope: 'col', text: 'Day' }), ...UI_CATS.map((c) => el('th', { scope: 'col', text: CAT_LABEL[c] })), el('th', { scope: 'col', text: 'Total' }));
   const rows = report.days.map((d, i) => el('tr', {},
     el('th', { scope: 'row', text: WEEKDAY_NAMES[i] }),
-    ...UI_CATS.map((c) => el('td', { text: String(d.totals[c]) })),
-    el('td', { text: String(d.totals.total) })));
-  return el('table', { class: 'week-table' }, el('caption', { class: 'sr', text: 'Minutes per day this week' }), el('thead', {}, head), el('tbody', {}, rows));
+    ...UI_CATS.map((c) => el('td', { text: fmtHM(d.totals[c]) })),
+    el('td', { text: fmtHM(d.totals.total) })));
+  return el('table', { class: 'week-table' }, el('caption', { class: 'sr', text: 'Time per day this week' }), el('thead', {}, head), el('tbody', {}, rows));
 }
 
 /** report = weekReport(...). Redraws in place; falls back to a table without Chart.js. */
@@ -54,10 +54,10 @@ export function renderWeekChart(canvas, report, dailyTarget) {
     backgroundColor: glowFill(colors[c]), borderWidth: 0, borderRadius: 8, borderSkipped: false, stack: 'min',
   }));
   datasets.push({
-    type: 'line', label: `Daily target (${dailyTarget})`, data: labels.map(() => dailyTarget),
+    type: 'line', label: `Daily target (${fmtHM(dailyTarget)})`, data: labels.map(() => dailyTarget),
     borderColor: text, borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, fill: false,
   });
-  canvas.setAttribute('aria-label', `Minutes per day this week: ${report.days.map((d, i) => `${WEEKDAY_NAMES[i]} ${d.totals.total}`).join(', ')}`);
+  canvas.setAttribute('aria-label', `Time per day this week: ${report.days.map((d, i) => `${WEEKDAY_NAMES[i]} ${fmtHM(d.totals.total)}`).join(', ')}`);
   if (chart && lastCanvas === canvas) {
     chart.data.labels = labels;
     chart.data.datasets = datasets;
@@ -78,9 +78,13 @@ export function renderWeekChart(canvas, report, dailyTarget) {
       interaction: { mode: 'index', intersect: false },
       scales: {
         x: { stacked: true, grid: { display: false }, ticks: { color: text } },
-        y: { stacked: true, beginAtZero: true, title: { display: true, text: 'minutes', color: text }, ticks: { color: text }, grid: { color: grid } },
+        // data stays in minutes; ticks every hour, labelled in hours
+        y: { stacked: true, beginAtZero: true, ticks: { color: text, stepSize: 60, callback: (v) => (v ? `${v / 60}h` : '0') }, grid: { color: grid } },
       },
-      plugins: { legend: { position: 'bottom', labels: { color: text, boxWidth: 12 } } },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: text, boxWidth: 12 } },
+        tooltip: { callbacks: { label: (c) => (c.dataset.type === 'line' ? c.dataset.label : `${c.dataset.label}: ${fmtHM(c.parsed.y)}`) } },
+      },
     },
   });
 }
@@ -88,6 +92,8 @@ export function renderWeekChart(canvas, report, dailyTarget) {
 // ---------------------------------------------------------------- heatmap
 
 const LEGEND = [['0', '0'], ['Under 2h', '1'], ['2–4h', '2'], ['4–6h', '3'], ['6–8h', '4'], ['8h+', '5']];
+
+const heatText = (c) => `${c.date}: ${c.total ? fmtHM(c.total) : 'no time'}`;
 
 /** cells = heatCells(...) (col-major, 7 rows). */
 export function renderHeatmap(root, cells, targetSum) {
@@ -102,11 +108,11 @@ export function renderHeatmap(root, cells, targetSum) {
     if (c.future) { grid.append(el('span', { class: 'heat-cell future', 'aria-hidden': 'true' })); continue; }
     const b = el('button', {
       type: 'button', class: `heat-cell l${c.level}`, 'data-col': c.col, 'data-row': c.row,
-      'aria-label': `${c.date}: ${c.total} min`, tabindex: c === tabCell ? '0' : '-1',
-      title: `${c.date}: ${c.total} min`,
+      'aria-label': heatText(c), tabindex: c === tabCell ? '0' : '-1',
+      title: heatText(c),
     }, el('span', { class: 'dot' }));
-    b.addEventListener('focus', () => { detail.textContent = `${c.date}: ${c.total} min`; });
-    b.addEventListener('click', () => { detail.textContent = `${c.date}: ${c.total} min`; });
+    b.addEventListener('focus', () => { detail.textContent = heatText(c); });
+    b.addEventListener('click', () => { detail.textContent = heatText(c); });
     btns.set(`${c.col},${c.row}`, b);
     grid.append(b);
   }

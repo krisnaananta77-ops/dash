@@ -477,6 +477,13 @@ input[type=text]:focus, input[type=date]:focus, input[type=search]:focus, select
 .pl-check[aria-pressed=true] span { background: linear-gradient(180deg, var(--frost-hi), var(--frost)); border-color: var(--frost-edge); color: var(--frost-ink); }
 .pl-del { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; }
 .pl-del:hover { background: var(--tile); color: var(--err); }
+/* weekly-plan items (from settings): read-only, tick themselves when the time is logged */
+.pl-item.auto { padding-right: 14px; }
+.pl-item.auto .pl-check { cursor: default; }
+.pl-item.auto .pl-check span { border-style: dashed; }
+.pl-item.auto.done .pl-check span { border-style: solid; background: linear-gradient(180deg, var(--frost-hi), var(--frost)); border-color: var(--frost-edge); color: var(--frost-ink); }
+.pl-src { color: var(--muted); font-size: .85rem; }
+.pl-hint { margin: 8px 2px 0; font-size: .82rem; }
 .pl-form h3.sub { margin-top: 0; }
 .pl-row { display: flex; gap: 10px; align-items: end; }
 .pl-row .field { flex: 0 1 140px; }

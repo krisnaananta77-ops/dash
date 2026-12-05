@@ -1197,6 +1197,17 @@ t('terms: normalizeTerms drops junk; configAccepting lets a synced entry through
   assert.ok(S.validateEntry(e, { config: S.DEFAULT_CONFIG, today: '2026-12-05' }).length > 0);
   assert.deepEqual(S.validateEntry(e, { config: S.configAccepting(S.DEFAULT_CONFIG, e), today: '2026-12-05' }), []);
 });
+t('Today and Progress say the week change the same way, in hours', async () => {
+  const U = await import('../js/ui.js');
+  const r = S.weekReport(fixtureData().entries, '2026-12-05', '2026-12-05', CONFIG);
+  const p = S.progressSummary(fixtureData().entries, '2026-12-05');
+  assert.equal(U.vsLastWeek(r.compare.delta, r.compare.lastMinutes), '+7h 25m vs last week');
+  assert.equal(U.vsLastWeek(p.week.delta, p.week.lastMinutes), '+7h 25m vs last week');
+  assert.equal(U.vsLastWeek(-30, 90), '−30m vs last week');
+  assert.equal(U.vsLastWeek(0, 40), 'same as last week');
+  assert.equal(U.vsLastWeek(0, 0), 'nothing last week either');
+  assert.equal(U.fmtHM(r.totals.total), '8h 15m');
+});
 
 for (const { name, fn } of tests) {
   try { await fn(); passed++; console.log(`ok   ${name}`); } catch (e) {

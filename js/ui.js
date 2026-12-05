@@ -45,8 +45,7 @@ export function renderStreaks(root, s) {
 export function renderSummary(root, s) {
   clear(root);
   const d = s.week.delta;
-  const vs = s.week.lastMinutes === 0 && d === 0 ? 'nothing last week either'
-    : d === 0 ? 'same as last week' : `${d > 0 ? '+' : '\u2212'}${fmtHM(Math.abs(d))} vs last week`;
+  const vs = vsLastWeek(d, s.week.lastMinutes);
   const tile = (label, value, sub, cls = '') => el('li', { class: `sum-tile ${cls}` },
     el('span', { class: 'sum-l', text: label }), el('span', { class: 'sum-n', text: value }), el('span', { class: 'sum-s muted', text: sub }));
   root.append(
@@ -77,6 +76,13 @@ export const fmtHM = (min) => {
   if (m < 60) return `${m}m`;
   return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`;
 };
+
+/** "+7h 25m vs last week" (same days of both weeks). Today and Progress both use it, so they say the same thing. */
+export function vsLastWeek(delta, lastMinutes) {
+  if (lastMinutes === 0 && delta === 0) return 'nothing last week either';
+  if (delta === 0) return 'same as last week';
+  return `${delta > 0 ? '+' : '−'}${fmtHM(Math.abs(delta))} vs last week`;
+}
 
 /** Footer of the merged "This week" card: top subject and how many days had a session. */
 export function renderWeekFoot(root, r) {

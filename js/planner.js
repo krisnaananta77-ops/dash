@@ -1,7 +1,7 @@
 // Planning: weekly goals + targets, and daily task lists. Stored in this browser (localStorage) and, when
 // signed in, in the private user_state row (js/cloud.js); never in data/progress.json, so it stays out of the public repo.
-import { WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport } from './store.js';
-import { el, clear, CAT_LABEL, prettyDate, UI_CATS } from './ui.js';
+import { WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport, planStatus } from './store.js';
+import { el, clear, CAT_LABEL, prettyDate, UI_CATS, fmtHM } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDate = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
@@ -81,13 +81,29 @@ export function initPlanner(root, ctx) {
 
   // ------------------------------------------------------------ daily
 
+  /** A weekly-plan item (config.plan): read-only, done when enough time is logged. */
+  function routineRow(p) {
+    const { category, subject, minutes } = p.item;
+    const note = p.done ? 'Done' : p.logged ? `${fmtHM(Math.min(p.logged, minutes))} of ${fmtHM(minutes)}` : fmtHM(minutes);
+    return el('li', { class: `pl-item auto c-${category}${p.done ? ' done' : ''}` },
+      el('span', { class: 'pl-check', 'aria-hidden': 'true' }, el('span', { text: p.done ? '✓' : '' })),
+      el('span', { class: `tag cat-tag c-${category}`, text: CAT_LABEL[category] }),
+      el('span', { class: 'pl-text' }, subject || `Any ${CAT_LABEL[category].toLowerCase()} time`, el('span', { class: 'pl-src', text: ' · weekly plan' })),
+      el('span', { class: 'muted pl-min', text: note }),
+    );
+  }
+
   function renderDaily(body) {
     const today = ctx.getToday();
     const d = ui.day;
     const tasks = data.days[d] || [];
-    const logged = ctx.getEntries().filter((e) => e.date === d).reduce((s, e) => s + e.minutes, 0);
-    const planned = tasks.reduce((s, t) => s + (t.minutes || 0), 0);
-    const done = tasks.filter((t) => t.done).length;
+    const entries = ctx.getEntries();
+    // The weekly plan from settings (config.plan) is part of the day too: Today's plan card shows it, so this list must as well.
+    const routine = planStatus(entries, d, ctx.getConfig()).filter((p) => p.item.category !== 'exercise');
+    const logged = entries.filter((e) => e.date === d).reduce((s, e) => s + e.minutes, 0);
+    const planned = routine.reduce((s, p) => s + p.item.minutes, 0) + tasks.reduce((s, t) => s + (t.minutes || 0), 0);
+    const total = routine.length + tasks.length;
+    const done = routine.filter((p) => p.done).length + tasks.filter((t) => t.done).length;
 
     const left = el('div', { class: 'pl-pane' },
       nav(prettyDate(d), d === today ? 'Today' : d < today ? 'Past day' : 'Upcoming',
@@ -95,17 +111,19 @@ export function initPlanner(root, ctx) {
         () => { ui.day = addDays(ui.day, 1); render(); },
         () => { ui.day = today; render(); }, d !== today),
       el('div', { class: 'pl-stats' },
-        el('span', {}, el('b', { text: `${done}/${tasks.length}` }), ' done'),
-        el('span', {}, el('b', { text: String(planned) }), ' min planned'),
-        el('span', {}, el('b', { text: String(logged) }), ' min logged')),
+        el('span', {}, el('b', { text: `${done}/${total}` }), ' done'),
+        el('span', {}, el('b', { text: fmtHM(planned) }), ' planned'),
+        el('span', {}, el('b', { text: fmtHM(logged) }), ' logged')),
     );
     const list = el('ul', { class: 'pl-list' });
-    if (!tasks.length) list.append(el('li', { class: 'empty', text: 'No tasks for this day yet. Add one.' }));
+    if (!total) list.append(el('li', { class: 'empty', text: 'No tasks for this day yet. Add one.' }));
+    for (const p of routine) list.append(routineRow(p));
     tasks.forEach((t, idx) => list.append(checkRow(t,
       () => { t.done = !t.done; save(); },
       () => { tasks.splice(idx, 1); save(); },
-      t.minutes ? el('span', { class: 'muted pl-min', text: `${t.minutes} min` }) : null)));
+      t.minutes ? el('span', { class: 'muted pl-min', text: fmtHM(t.minutes) }) : null)));
     left.append(list);
+    if (routine.length) left.append(el('p', { class: 'muted pl-hint', text: 'Weekly plan items tick themselves when you log the time.' }));
 
     const text = el('input', { id: 'pl-task', type: 'text', maxlength: '120', placeholder: 'e.g. Loss Models ch.9 exercises', value: ui.taskText || '', oninput: (ev) => { ui.taskText = ev.target.value; } });
     const mins = el('input', { id: 'pl-mins', type: 'text', inputmode: 'numeric', maxlength: '4', placeholder: '60', value: ui.taskMins || '', oninput: (ev) => { ui.taskMins = ev.target.value; } });
