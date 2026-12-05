@@ -1,6 +1,6 @@
 // Service worker: app shell works offline, data is network-first. Bump CACHE when the shell list changes.
 // All URLs are relative to this file so the app works under /daily-progress/.
-const CACHE = 'dp-v10';
+const CACHE = 'dp-v11';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/account.js', 'js/app.js', 'js/charts.js', 'js/cloud-config.js', 'js/cloud.js', 'js/export.js', 'js/overview.js', 'js/planner.js', 'js/store.js', 'js/ui.js',

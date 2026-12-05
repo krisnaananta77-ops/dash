@@ -631,3 +631,8 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
 /* in-page anchors (#account, #data, #quick-add) land below the sticky header */
 .card[id] { scroll-margin-top: 124px; }
 @media (min-width: 700px) { .card[id] { scroll-margin-top: 96px; } }
+
+/* logo mark beside the "Dashboard" wordmark */
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand-mark { width: 30px; height: 30px; flex: none; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 14px rgba(142, 202, 230, .14); }
+@media (max-width: 599px) { .brand-mark { width: 26px; height: 26px; border-radius: 7px; } }
