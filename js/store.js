@@ -672,6 +672,45 @@ export function totalsByDate(entries) {
   return map;
 }
 
+/** Minutes per subject / activity / exercise type between two dates (inclusive), most first. */
+export function timeByItem(entries, from, to) {
+  const map = new Map();
+  for (const e of entries) {
+    if (e.date < from || e.date > to) continue;
+    const name = e.subject || e.activity || e.type || CAT_FALLBACK[e.category];
+    const k = `${e.category}\u0000${name}`;
+    const row = map.get(k) || { category: e.category, name, minutes: 0 };
+    row.minutes += e.minutes;
+    map.set(k, row);
+  }
+  return [...map.values()].sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name));
+}
+const CAT_FALLBACK = { study: 'Study', career: 'Career', exercise: 'Exercise' };
+
+/**
+ * Numbers for the Progress tab. week: this week so far against the same days of last week.
+ * best: the biggest day ever. avg: last 30 days (today included) per day, plus how many of them had time.
+ */
+export function progressSummary(entries, today) {
+  const byDate = totalsByDate(entries);
+  const start = weekStart(today);
+  const k = dayNumber(today) - dayNumber(start);
+  const thisW = sumRange(byDate, start, today);
+  const lastW = sumRange(byDate, addDays(start, -7), addDays(start, -7 + k));
+  let best = null;
+  for (const [date, t] of byDate) if (date <= today && t.total > 0 && (!best || t.total > best.minutes || (t.total === best.minutes && date > best.date))) best = { date, minutes: t.total };
+  const from30 = addDays(today, -29);
+  let sum30 = 0;
+  let active30 = 0;
+  for (const d of dateRange(from30, today)) { const m = byDate.get(d)?.total || 0; sum30 += m; if (m > 0) active30++; }
+  return {
+    week: { minutes: thisW, lastMinutes: lastW, delta: thisW - lastW },
+    best,
+    avg: { minutes: Math.round(sum30 / 30), activeDays: active30 },
+    monthFrom: today.slice(0, 8) + '01',
+  };
+}
+
 export function dayTotals(entries, date) {
   return totalsByDate(entries.filter((e) => e.date === date)).get(date) || zeroTotals();
 }

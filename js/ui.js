@@ -41,6 +41,36 @@ export function renderStreaks(root, s) {
   }
 }
 
+/** Progress tab: three numbers (this week, best day, daily average) and time per subject this month. */
+export function renderSummary(root, s) {
+  clear(root);
+  const d = s.week.delta;
+  const vs = s.week.lastMinutes === 0 && d === 0 ? 'nothing last week either'
+    : d === 0 ? 'same as last week' : `${d > 0 ? '+' : '\u2212'}${fmtHM(Math.abs(d))} vs last week`;
+  const tile = (label, value, sub, cls = '') => el('li', { class: `sum-tile ${cls}` },
+    el('span', { class: 'sum-l', text: label }), el('span', { class: 'sum-n', text: value }), el('span', { class: 'sum-s muted', text: sub }));
+  root.append(
+    tile('This week', fmtHM(s.week.minutes), vs, d > 0 ? 'up' : d < 0 ? 'down' : ''),
+    tile('Best day', s.best ? fmtHM(s.best.minutes) : '\u2013', s.best ? prettyDate(s.best.date) : 'no time yet'),
+    tile('Daily average', fmtHM(s.avg.minutes), `last 30 days \u00b7 ${s.avg.activeDays} active`),
+  );
+}
+
+export function renderByItem(root, rows, emptyText) {
+  clear(root);
+  if (!rows.length) { root.append(el('p', { class: 'empty muted', text: emptyText })); return; }
+  const top = rows[0].minutes;
+  for (const r of rows.slice(0, 8)) {
+    const raw = r.category === 'career' ? niceName(r.name) : r.name;
+    const name = raw.length <= 3 ? raw.toUpperCase() : raw[0].toUpperCase() + raw.slice(1);
+    root.append(el('li', { class: `by-row c-${r.category}` },
+      el('span', { class: 'by-name' }, el('span', { class: 'by-cat', text: CAT_LABEL[r.category] }), ` ${name}`),
+      el('b', { class: 'by-n', text: fmtHM(r.minutes) }),
+      el('span', { class: 'by-bar', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.max(3, Math.round((100 * r.minutes) / top))}%` })),
+    ));
+  }
+}
+
 /** "3h 10m", "45m", "2h". */
 export const fmtHM = (min) => {
   const m = Math.max(0, Math.round(min || 0));
@@ -127,7 +157,7 @@ function detailNodes(e) {
 
 /** marks = {pendingIds:Set, removableIds:Set, pendingLabel} */
 export function renderTable(root, entries, marks, onRemove, emptyText, sort, onSort) {
-  const { pendingIds, removableIds, pendingLabel = 'pending' } = marks;
+  const { pendingIds, removableIds, pendingLabel = 'pending', onEdit } = marks;
   clear(root);
   if (!entries.length) { root.append(el('p', { class: 'empty', text: emptyText })); return; }
   const frag = document.createDocumentFragment();
@@ -139,10 +169,17 @@ export function renderTable(root, entries, marks, onRemove, emptyText, sort, onS
     if (e.deep) tags.append(el('span', { class: 'tag t-deep', text: 'focus' }));
     if (e.sample) tags.append(el('span', { class: 'tag t-sample', text: 'sample' }));
     if (removableIds.has(e.id)) {
+      if (onEdit) {
+        tags.append(el('button', {
+          type: 'button', class: 'btn small', text: 'Edit', 'data-id': e.id,
+          'aria-label': `Edit: ${e.date} ${e.category} ${e.minutes} minutes`,
+          onclick: () => onEdit(e),
+        }));
+      }
       tags.append(el('button', {
-        type: 'button', class: 'btn small', text: 'Remove', 'data-id': e.id,
+        type: 'button', class: 'btn small ghost', text: 'Remove', 'data-id': e.id,
         'aria-label': `Remove: ${e.date} ${e.category} ${e.minutes} minutes`,
-        onclick: () => onRemove(e.id),
+        onclick: () => { if (!onEdit || window.confirm(`Remove ${e.minutes} min on ${e.date}?`)) onRemove(e.id); },
       }));
     }
     rows.append(el('tr', { class: `row c-${e.category}`, style: `view-transition-name:r${String(e.id).replace(/[^a-zA-Z0-9_-]/g, '')}` },
@@ -187,6 +224,29 @@ export function initQuickAdd(form, ctx) {
   const memo = { study: {}, exercise: {}, career: {} };
   const strip = $('#qa-timer');
   let linked = null; // the Deep Work session this form is saving, if any
+  let editing = null; // the saved entry being changed, if any
+  const sheet = form.closest('dialog');
+  const MODES = {
+    timer: ['Save focus time', 'Save time'],
+    manual: ['Add missed time', 'Add time'],
+    edit: ['Edit time', 'Save changes'],
+  };
+  function setMode(m) {
+    form.dataset.mode = m;
+    minutes.readOnly = m === 'timer';
+    if (sheet) sheet.querySelector('h2').textContent = MODES[m][0];
+    form.querySelector('[type=submit]').textContent = MODES[m][1];
+    dateEl.closest('details').open = m !== 'timer';
+  }
+  // Closing an edit without saving must not leave its values for the next timer save.
+  sheet?.addEventListener('close', () => {
+    if (form.dataset.mode !== 'edit') return;
+    editing = null;
+    minutes.value = '';
+    notes.value = '';
+    clearErrors();
+    setMode('timer');
+  });
   let category = UI_CATS.includes(last.category) ? last.category : 'study';
 
   dateEl.max = ctx.today;
@@ -368,7 +428,7 @@ export function initQuickAdd(form, ctx) {
       f.intensity = x;
     } else { f.activity = resolveAlias(d, cfg().careerActivities, 'id') || d; f.output = x; }
     f.notes = notes.value;
-    if (linked) f.deep = true;
+    if (linked || editing?.deep) f.deep = true;
     return { f, durError: dur.ok ? null : dur.error };
   }
 
@@ -378,7 +438,9 @@ export function initQuickAdd(form, ctx) {
     const { f, durError } = collect();
     const errors = [];
     if (durError) errors.push({ path: 'minutes', message: durError, raw: true });
-    const entry = makeEntry({ ...f, minutes: durError ? 1 : f.minutes }, ctx.getNow(), 'browser');
+    const entry = makeEntry({ ...f, minutes: durError ? 1 : f.minutes }, ctx.getNow(), editing ? editing.source : 'browser');
+    // An edit keeps its id (so sync updates the same row) and when it was first made.
+    if (editing) { entry.id = editing.id; entry.createdAt = editing.createdAt; }
     for (const e of validateEntry(entry, { config: cfg(), today: ctx.today })) {
       if (durError && e.path === 'minutes') continue;
       errors.push(e);
@@ -401,9 +463,12 @@ export function initQuickAdd(form, ctx) {
     const snapshot = { category, minutes: entry.minutes };
     snapshot.subject = memo.study.detail; snapshot.type = memo.exercise.detail; snapshot.activity = memo.career.detail;
     const fromTimer = !!linked;
+    const was = editing;
     linked = null;
+    editing = null;
     showLinked();
-    ctx.onSubmit(entry, snapshot, fromTimer);
+    setMode('timer');
+    ctx.onSubmit(entry, snapshot, fromTimer, was);
     minutes.value = '';
     notes.value = '';
     syncPresets();
@@ -423,6 +488,8 @@ export function initQuickAdd(form, ctx) {
     /** session = {minutes, time, label, target:{category, detail}} from the Deep Work timer. */
     fromTimer(session) {
       clearErrors();
+      editing = null;
+      setMode('timer');
       memo[session.target.category].detail = session.target.detail;
       setCategory(session.target.category);
       minutes.value = String(session.minutes);
@@ -433,6 +500,40 @@ export function initQuickAdd(form, ctx) {
       (getExtra() || notes).focus({ preventScroll: true });
     },
     setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
+    /** Add time the timer missed: minutes typed by hand, date can be changed. */
+    manual(today) {
+      clearErrors();
+      linked = null; editing = null; showLinked();
+      minutes.value = ''; notes.value = '';
+      dateEl.max = today; dateEl.value = today;
+      memo[category].extra = '';
+      buildCategory();
+      setMode('manual');
+      syncPresets();
+      minutes.focus({ preventScroll: true });
+    },
+    /** Change a saved entry: same id, every field editable. */
+    edit(e) {
+      clearErrors();
+      linked = null; showLinked();
+      editing = e;
+      const detail = e.subject || e.type || e.activity || '';
+      memo[e.category].detail = detail;
+      memo[e.category].extra = e.topic || e.intensity || e.output || '';
+      setCategory(e.category);
+      // A subject taken off the list since then still shows, so saving never swaps it silently.
+      const d = getDetail();
+      if (d && d.tagName === 'SELECT' && detail && d.value !== detail) {
+        d.append(el('option', { value: detail, text: e.category === 'career' ? niceName(detail) : detail }));
+        d.value = detail;
+      }
+      minutes.value = String(e.minutes);
+      notes.value = e.notes || '';
+      dateEl.value = e.date;
+      setMode('edit');
+      syncPresets();
+      minutes.focus({ preventScroll: true });
+    },
     /** Rebuild the subject/activity list after the terms changed (here or on another device). */
     refresh() { saveMemo(); buildCategory(); },
   };

@@ -1,11 +1,11 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
   DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
-  heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
+  heatCells, progressSummary, timeByItem, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
   mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
 } from './store.js';
 import {
-  renderStreaks, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
+  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
   initGlassHover,
 } from './ui.js';
 import { createCloud } from './cloud.js';
@@ -109,6 +109,10 @@ function refreshSources() {
 }
 export function addPending(entry) {
   if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending([...state.pending, entry]);
+  renderAnimated();
+}
+export function updateEntry(entry) {
+  if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending(state.pending.map((e) => (e.id === entry.id ? entry : e)));
   renderAnimated();
 }
 export function removePending(id) {
@@ -261,6 +265,9 @@ export function render() {
   deepWork?.setTodayDeep(deepToday ? `${fmtHM(deepToday)} logged ${day === today ? 'today' : 'this day'}` : '');
   renderTimeline($('timeline'), $('tl-count'), goals, day === today);
   renderStreaks($('streaks'), streaks(all, today));
+  const sum = progressSummary(all, today);
+  renderSummary($('summary'), sum);
+  renderByItem($('by-item'), timeByItem(all.filter((e) => e.category !== 'exercise'), sum.monthFrom, today), 'No time this month yet.');
   renderWeekFoot($('week-foot'), week);
   const trend = $('week-trend');
   const c = week.compare;
@@ -282,7 +289,7 @@ export function render() {
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
-  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device' }, removePending,
+  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit }, removePending,
     all.length === 0 ? 'Nothing here yet. Add your time above.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
@@ -517,9 +524,19 @@ function goTimer() {
   scrollUnderHeader($('deep-work'));
 }
 
-/** The "Save focus time" popup: the only way time is added, filled in by the focus timer. */
+function openEdit(entry) {
+  const sheet = $('save-sheet');
+  if (!sheet.open) sheet.showModal();
+  quickAdd.edit(entry);
+}
+
+/** The save popup: filled in by the focus timer, or opened from History to add missed time or edit an entry. */
 function setupSaveSheet() {
   const sheet = $('save-sheet');
+  $('btn-add-missed').addEventListener('click', () => {
+    if (!sheet.open) sheet.showModal();
+    quickAdd.manual(clock().date);
+  });
   $('sheet-cancel').addEventListener('click', () => sheet.close());
   // Tap on the dimmed backdrop (outside the panel) closes it, like a phone sheet.
   sheet.addEventListener('click', (ev) => { if (ev.target === sheet) sheet.close(); });
@@ -615,8 +632,9 @@ export async function init() {
     getConfig: () => state.config, today: clock().date, last: loadLast(), getNow: clock,
     addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
     hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
-    onSubmit(entry, last, fromTimer) {
+    onSubmit(entry, last, fromTimer, editing) {
       $('save-sheet').close();
+      if (editing) { updateEntry(entry); toast(`Updated: ${fmtHM(entry.minutes)} on ${entry.date}.`); return; }
       store.set(LAST_KEY, JSON.stringify(last));
       addPending(entry);
       if (fromTimer) deepWork?.done();

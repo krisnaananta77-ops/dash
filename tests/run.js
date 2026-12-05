@@ -398,6 +398,23 @@ t('streaks match section 7.1, and the variant without today', () => {
   const s2 = S.streaks(e.slice(0, 7), '2026-12-05');
   assert.deepEqual([s2.study.current, s2.study.todayLogged, s2.exercise.current, s2.exercise.longest, s2.all.longest], [3, false, 0, 1, 0]);
 });
+t('timeByItem: sums per subject/activity in range, most first', () => {
+  const E = (date, category, minutes, k, v) => ({ id: date + v + minutes, date, category, minutes, [k]: v });
+  const es = [E('2026-12-01', 'study', 60, 'subject', 'Loss Models'), E('2026-12-03', 'study', 30, 'subject', 'Loss Models'),
+    E('2026-12-02', 'career', 120, 'activity', 'cv'), E('2026-11-30', 'study', 500, 'subject', 'DCF')];
+  assert.deepEqual(S.timeByItem(es, '2026-12-01', '2026-12-05'), [
+    { category: 'career', name: 'cv', minutes: 120 }, { category: 'study', name: 'Loss Models', minutes: 90 }]);
+});
+t('progressSummary: week vs same days last week, best day, 30-day average', () => {
+  const E = (date, minutes) => ({ id: date + minutes, date, category: 'study', minutes, subject: 'X' });
+  // today Sat 2026-12-05; week starts Mon 2026-11-30
+  const es = [E('2026-11-30', 60), E('2026-12-05', 30), E('2026-11-23', 45), E('2026-11-29', 300), E('2026-12-06', 999)];
+  const r = S.progressSummary(es, '2026-12-05');
+  assert.deepEqual(r.week, { minutes: 90, lastMinutes: 45, delta: 45 });
+  assert.deepEqual(r.best, { date: '2026-11-29', minutes: 300 });
+  assert.deepEqual(r.avg, { minutes: Math.round(435 / 30), activeDays: 4 });
+  assert.equal(r.monthFrom, '2026-12-01');
+});
 t('heatLevel: hour bands', () => {
   // Fixed hour bands: 0 | under 2h | 2-4h | 4-6h | 6-8h | 8h+
   const levels = [[0, 0], [1, 1], [119, 1], [120, 2], [239, 2], [240, 3], [359, 3], [360, 4], [479, 4], [480, 5], [900, 5]];

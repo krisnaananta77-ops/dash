@@ -80,6 +80,24 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 40px; }
 .streak::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--frost-line); }
 .streak-n { font-size: 2rem; font-weight: 400; line-height: 1.1; }
 .streak-l { font-size: 0.82rem; font-weight: 600; } .streak-b { font-size: 0.75rem; }
+
+/* Progress: at a glance + this month by subject */
+.area-summary h2, .area-by h2 { margin-bottom: 14px; }
+.sum-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sum-tile { display: grid; gap: 2px; padding: 14px 14px 12px; border-radius: 14px; background: var(--tile); box-shadow: inset 0 1px 0 var(--glass-hi); min-width: 0; }
+.sum-l { font-size: .82rem; font-weight: 600; }
+.sum-n { font-size: 1.7rem; font-weight: 400; line-height: 1.15; letter-spacing: -0.01em; }
+.sum-s { font-size: .78rem; overflow-wrap: anywhere; }
+.sum-tile.up .sum-s { color: #7fd6a4; }
+.by-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.by-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; }
+.by-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.by-cat { font-size: .78rem; color: var(--muted); }
+.by-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+.by-bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.by-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.by-row.c-career .by-bar i { background: color-mix(in srgb, var(--accent) 55%, #9fd3e6); }
+@media (max-width: 420px) { .sum-tile { padding: 12px 10px 10px; } .sum-n { font-size: 1.35rem; } }
 .insights p { margin-bottom: 4px; }
 .delta { color: var(--muted); }
 
@@ -364,6 +382,7 @@ code { background: var(--tile); }
 .sheet #add-form { display: block; }
 .sheet #add-form .cat-chips { max-width: none; }
 .sheet .presets { display: none; }
+.sheet form:is([data-mode=manual], [data-mode=edit]) .presets { display: flex; }
 .sheet #f-minutes { font-weight: 700; }
 .sheet .submit-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 .sheet .submit-row .btn { flex: 1 1 0; min-height: 48px; }
