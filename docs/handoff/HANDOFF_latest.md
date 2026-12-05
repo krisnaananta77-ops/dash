@@ -1,37 +1,41 @@
-# HANDOFF: Daily Progress UI audit, 2026-12-05
+# HANDOFF: Audit fixes, Supabase sync, deep work link, 2026-12-05
 
 ## Objective
-Clean up the dashboard UI (Overview too long, weak empty state, generic copy, duplicate "This week") using 3 reference repos, only after Krisna approves the audit.
+Dashboard that each person can use with their own saved progress, synced automatically between Krisna's Android phone and computer.
 
 ## Decisions (Krisna's own)
-- Reference look: dark, steel blue + amber + frost white, Figtree font, top tabs Overview / Planner / Projects / Goals (done, pushed `ac1a355`).
-- "Dashboard" text replaces the logo; Android-friendly layout (done).
-- Move Log and Data off the Overview; fix empty state; replace generic copy with real data ("Streak 3 hari · 2j 10m minggu ini"); merge the two "This week" cards.
-- References cloned `--depth 1` into `refs/` (gitignored): cal-heatmap, shadcn-admin (Tasks), shadcn-ui dashboard example.
-- Audit approved. Tabs: Overview / Planner / Log / Goals (Projects removed). UI stays in English.
+- Smooth scroll and transitions, 120 Hz friendly (done, `27727c5`).
+- Implement the 4 UI-audit points; tabs Overview / Planner / Log / Goals, English UI (done).
+- Backend: Supabase, email sign-in; `data/progress.json` imported once into the account, then the account is the main source (ADR-002 in `docs/DECISIONS.md`).
+- Deep Work: pick Study (subject) or Career (activity) when the timer starts; entries carry `deep: true`.
+- Sync tested by Krisna: signed in, sync works.
 
 ## Done
-- Redesign + Planner + Deep Work timer: pushed, commit `ac1a355`.
-- Audit: `docs/audit/UI_AUDIT_2026-12-05.md`.
-- `.gitignore` now has `refs/` (not committed yet).
+- Audit points, sync engine, deep work link: `d000f42`.
+- Supabase project connected (URL + publishable key in `js/cloud-config.js`), Google button hidden until enabled: `6ba451d`.
+- Setup guide: `docs/SYNC_SETUP.md`; SQL: `supabase/schema.sql`.
 
 ## Next tasks (in order)
-1. Implement the 4 points + reference patterns: input the audit file; output edits to `index.html`, `css/style.css`, `js/*.js`; done when `node tests/run.js` passes and the empty state (no `?data=`) and sample mode both look right at 1280 px and 412 px.
-2. Commit `.gitignore` + changes, push.
-3. Old open items: Stage 4 export check, live `/log` + `/undo`, Stage 6 QA (see `docs/LOG.md`).
+1. Krisna: confirm sync on both devices over a day (entries, Planner, Deep Work timer); report any "Sync problem" text.
+2. Optional: Google sign-in (Supabase > Providers > Google + Google Cloud OAuth client), see `docs/SYNC_SETUP.md` step 4.
+3. Suggestion: per-user subjects and targets (now everyone shares `data/config.json`), stored in `user_state`.
+4. Old open items: Stage 4 export check, live `/log` + `/undo`, Stage 6 QA (`docs/LOG.md`).
 
 ## Key numbers and sources
 | Item | Value | Source |
 |---|---|---|
-| Tests | 218/218 PASS | `node tests/run.js` |
-| Overview height | about 1,860 px (desktop) | browser check |
-| SW cache | `dp-v3` | `sw.js` |
+| Tests | 220/220 PASS | `node tests/run.js` |
+| SW cache | `dp-v5` | `sw.js` |
+| Auto sync | after each change, every 20 s while open, on return, when online | `js/cloud.js` |
+| Supabase project | `wqyrnwytqlturixalhcb` | `js/cloud-config.js` |
 
 ## Open questions
-- None. Status copy in English, e.g. "3-day streak · 2h 10m this week".
+- None from Krisna.
 
 ## Notes for next session
-- Repo: `C:\Users\produ\Documents\daily-progress` (the `Claude Code\Dashboard` folder is empty; its `.claude/launch.json` serves the repo on port 8765).
-- No React, no build step, no new libraries; copy patterns from `refs/` only, never run code from it.
-- Planner and Deep Work data live in localStorage only.
+- Repo: `C:\Users\produ\Documents\daily-progress`. Local preview: `Claude Code\Dashboard\.claude\launch.json` now serves port 8767 (8765 was taken).
+- No build step, no SDK: Supabase is called with plain `fetch`. Libraries only from cdnjs, pinned.
+- Lint: no `Date.now()`/`new Date()` outside `jakartaNow` in `js/` and `scripts/`.
+- Never put the Supabase `service_role`/secret key in the repo.
+- Planner sync is last-write-wins; first signed-in device set the account's plans.
 - Start each reply with "Krisna,". Keep it short.
