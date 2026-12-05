@@ -236,7 +236,9 @@ body { background: var(--bg); min-height: 100vh; }
   border: 1px solid var(--glass-edge);
   box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
 }
-.top { -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+/* the header's blur lives on ::before: backdrop-filter on .top itself would make it the containing block
+   for the fixed phone dock inside it (and a backdrop root that hides the page from the dock's glass) */
+.top::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: rgba(10, 10, 11, .72); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
 .card { border-radius: 28px; padding: 22px; }
 .top {
   position: sticky; top: 0; z-index: 10; max-width: none; margin: 0;
@@ -244,22 +246,14 @@ body { background: var(--bg); min-height: 100vh; }
   padding: calc(12px + env(safe-area-inset-top)) max(16px, calc((100% - 1180px) / 2 + 16px)) 12px;
   padding-left: max(16px, calc((100% - 1180px) / 2 + 16px), env(safe-area-inset-left));
   padding-right: max(16px, calc((100% - 1180px) / 2 + 16px), env(safe-area-inset-right));
-  border-width: 0 0 1px; border-radius: 0; background: rgba(10, 10, 11, .72); box-shadow: none;
+  border-width: 0 0 1px; border-radius: 0; background: none; box-shadow: none;
 }
 .brand { margin: 0; font-size: 1.35rem; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; }
-.tabs { display: flex; gap: 8px; min-width: 0; }
-.tab { position: relative; appearance: none; background: none; border: 0; padding: 0 14px; min-height: 44px; font: inherit; font-size: 1rem; font-weight: 400; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.tab:hover { color: var(--text); }
-.tab[aria-current=page] { color: var(--text); }
-.tab[aria-current=page]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 1.5px; background: var(--text); border-radius: 1px; }
-.tab[aria-current=page]::before { content: ""; position: absolute; left: 50%; bottom: 1px; width: 7px; height: 7px; transform: translateX(-50%) rotate(45deg); border: solid var(--text); border-width: 0 1.5px 1.5px 0; background: var(--bg); }
+.tab { position: relative; appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
 .badge { grid-column: 3; justify-self: end; min-height: 46px; padding: 0 18px; border-radius: 16px; border-color: var(--glass-edge); background: var(--field); box-shadow: inset 0 1px 0 var(--glass-hi); font-weight: 500; }
 .badge.has { background: var(--glacier-bg); border-color: var(--glacier-edge); color: var(--glacier-ink); }
 @media (max-width: 700px) {
-  .top { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; padding-bottom: 4px; }
-  .tabs { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; scrollbar-width: none; margin: 0 -8px; gap: 0; }
-  .tab { padding: 0 10px; font-size: .95rem; }
-  .tab[aria-current=page]::after { left: 10px; right: 10px; }
+  .top { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 12px; }
   .badge { grid-column: 2; grid-row: 1; min-height: 40px; }
 }
 
@@ -300,45 +294,49 @@ code { background: var(--tile); }
   transform: translateX(calc(var(--i) * 100%));
 }
 
-/* phone dock (Liquid Glass): the four sections as symbols in a floating glass capsule,
-   with a round "+ Add time" lens beside it. Replaces the header tabs at <= 700px. */
-.dock { display: none; }
+/* section dock (Liquid Glass): the four sections as symbols in a glass capsule with a sliding lens,
+   and a round "+ Add time" lens beside it. In the header on PC; floating at the bottom on phones. */
+.dock { --h: 52px; --pad: 5px; grid-column: 2; justify-self: center; display: flex; gap: 10px; align-items: center; }
+.dock-bar, .dock-add {
+  position: relative; height: var(--h); border-radius: calc(var(--h) / 2); isolation: isolate;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 55%, rgba(255, 255, 255, .06)), rgba(26, 28, 33, .5);
+  -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.08); backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .4), 0 2px 6px rgba(0, 0, 0, .25);
+}
+/* specular rim: bright where light hits the top-left and bottom-right edges, clear elsewhere */
+.dock-bar::before, .dock-add::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .06) 35%, rgba(255, 255, 255, .02) 65%, rgba(255, 255, 255, .3));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.dock-bar { display: grid; grid-template-columns: repeat(4, 64px); padding: var(--pad); --i: 0; }
+.dock-bar:has([data-view=planner][aria-current]) { --i: 1; }
+.dock-bar:has([data-view=log][aria-current]) { --i: 2; }
+.dock-bar:has([data-view=goals][aria-current]) { --i: 3; }
+/* the lens: a lighter glass drop that slides under the active symbol */
+.dock-lens {
+  position: absolute; z-index: 0; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad)) / 4);
+  border-radius: calc(var(--h) / 2 - var(--pad)); pointer-events: none;
+  background: radial-gradient(90% 70% at 50% 0%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .08) 70%), rgba(255, 255, 255, .06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .08), 0 4px 14px rgba(0, 0, 0, .25);
+  transform: translateX(calc(var(--i) * 100%));
+}
+.dock-bar .tab { z-index: 1; display: grid; place-items: center; min-height: 44px; border-radius: calc(var(--h) / 2 - var(--pad)); }
+.dock-bar .tab:hover, .dock-bar .tab[aria-current=page] { color: var(--text); }
+.dock-bar svg, .dock-add svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dock-add { flex: 0 0 var(--h); width: var(--h); display: grid; place-items: center; color: var(--text); text-decoration: none; }
+.dock-add svg { width: 24px; height: 24px; stroke-width: 2.2; }
+@media (max-width: 860px) { .dock-bar { grid-template-columns: repeat(4, 54px); } }
 @media (max-width: 700px) {
-  .top .tabs { display: none; }
-  .top { padding-bottom: 12px; }
   .dock {
-    display: flex; gap: 12px; align-items: center; position: fixed; z-index: 15; pointer-events: none;
+    --h: 64px; --pad: 6px; position: fixed; z-index: 15; gap: 12px; justify-self: stretch;
     left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
   }
-  .dock-bar, .dock-add {
-    position: relative; pointer-events: auto; height: 64px; border-radius: 32px; isolation: isolate;
-    background: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 55%, rgba(255, 255, 255, .06)), rgba(26, 28, 33, .5);
-    -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.08); backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 12px 32px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
-  }
-  /* specular rim: bright where light hits the top-left and bottom-right edges, clear elsewhere */
-  .dock-bar::before, .dock-add::before {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
-    background: linear-gradient(150deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .06) 35%, rgba(255, 255, 255, .02) 65%, rgba(255, 255, 255, .3));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  }
-  .dock-bar { flex: 1 1 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; --i: 0; }
-  .dock-bar:has([data-view=planner][aria-current]) { --i: 1; }
-  .dock-bar:has([data-view=log][aria-current]) { --i: 2; }
-  .dock-bar:has([data-view=goals][aria-current]) { --i: 3; }
-  /* the lens: a lighter glass drop that slides under the active symbol */
-  .dock-lens {
-    position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 26px; pointer-events: none;
-    background: radial-gradient(90% 70% at 50% 0%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .08) 70%), rgba(255, 255, 255, .06);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .08), 0 4px 14px rgba(0, 0, 0, .25);
-    transform: translateX(calc(var(--i) * 100%));
-  }
-  .dock-bar .tab { z-index: 1; display: grid; place-items: center; min-height: 52px; padding: 0; border-radius: 26px; color: var(--muted); }
-  .dock-bar .tab::before, .dock-bar .tab::after { content: none; }
-  .dock-bar .tab[aria-current=page] { color: var(--text); }
-  .dock-bar svg, .dock-add svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .dock-add { flex: 0 0 64px; width: 64px; display: grid; place-items: center; color: var(--text); text-decoration: none; }
-  .dock-add svg { width: 28px; height: 28px; stroke-width: 2.2; }
+  .dock-bar { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 12px 32px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3); }
+  .dock-add { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -1px 1px rgba(255, 255, 255, .06), 0 12px 32px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3); }
+  .dock-bar .tab { min-height: 52px; }
+  .dock-bar svg { width: 26px; height: 26px; }
+  .dock-add svg { width: 28px; height: 28px; }
   main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
@@ -346,7 +344,7 @@ code { background: var(--tile); }
 
 /* fallback without backdrop-filter: solid surfaces */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .card, .top { background: var(--glass-solid); }
+  .card, .top::before { background: var(--glass-solid); }
   .dock-bar, .dock-add { background: #1b1d21; }
   .blob { opacity: calc(var(--blob-a) / 2); }
 }
@@ -599,8 +597,8 @@ body { overscroll-behavior-y: none; min-height: 100svh; } /* svh, not dvh: dvh c
 button, a, label, select, input, summary { touch-action: manipulation; }
 input[type=text], input[type=date], input[type=search], select { font-size: 16px; }
 @media (hover: none) {
-  .tab:hover { color: var(--muted); }
-  .tab[aria-current=page]:hover { color: var(--text); }
+  .dock-bar .tab:hover { color: var(--muted); }
+  .dock-bar .tab[aria-current=page]:hover { color: var(--text); }
   .btn.primary:hover, .btn.steel:hover { filter: none; }
 }
 @media (max-width: 700px) {
@@ -631,10 +629,6 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
    display's own rate (60, 90 or 120 Hz) without touching layout or paint. */
 @media (prefers-reduced-motion: no-preference) {
   :root { --ease-out: cubic-bezier(.22, 1, .36, 1); }
-  .tab { transition: color .2s ease; }
-  .tab[aria-current=page]::after { animation: tab-line .38s var(--ease-out); }
-  .tab[aria-current=page]::before { animation: fade-in .3s ease-out; }
-  @keyframes tab-line { from { transform: scaleX(0); } }
   @keyframes fade-in { from { opacity: 0; } }
   .glow-bar .fill { transition: transform .7s var(--ease-out); }
   .btn, .chip-btn, .chip, .badge, .th-btn, .heat-cell, .skip, .pl-day, .pl-del { transition: transform .35s var(--spring), background-color .2s, opacity .2s; }
