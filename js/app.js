@@ -249,7 +249,6 @@ export function render() {
   if (!state.day || state.day > today) state.day = today;
   const day = state.day;
   document.body.dataset.date = prettyDate(today) + ' ' + today.slice(0, 4);
-  if (document.body.dataset.active && document.body.dataset.active !== 'overview') $('view-eyebrow').textContent = document.body.dataset.date;
   const totals = dayTotals(all, day);
   const goals = dayGoals(all, day, config);
   const done = goals.filter((g) => g.state === 'done').length;
@@ -275,7 +274,6 @@ export function render() {
   if (document.body.dataset.active === 'overview') {
     $('view-title').textContent = prettyDate(today);
     const todayMin = dayTotals(all, today).total;
-    $('view-eyebrow').textContent = todayMin ? `${fmtHM(todayMin)} logged today` : 'Nothing logged today yet';
   }
   const targetSum = config.targets.study + config.targets.career;
   renderHeatmap($('heatmap'), heatCells(all, today, 12, config), targetSum);
@@ -293,7 +291,8 @@ export function render() {
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
   sel.selectedIndex = opt;
-  $('log-count').textContent = all.length ? `Showing ${shown.length} of ${rows.length}${filtered ? ' matching' : ''} entries` : '';
+  // Only worth saying when the list is cut: filtered, or more rows than shown.
+  $('log-count').textContent = all.length && (filtered || shown.length < rows.length) ? `${shown.length} of ${rows.length}${filtered ? ' matching' : ''}` : '';
   $('log-more').hidden = rows.length <= shown.length;
 
   $('flt-clear').hidden = !filtered;
@@ -476,7 +475,6 @@ function showView(name) {
     if (t.dataset.view === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   $('view-title').textContent = VIEW_TITLES[name];
-  $('view-eyebrow').textContent = document.body.dataset.date || '';
   document.body.dataset.active = name;
   store.set(VIEW_KEY, name);
   if (name === 'overview' && planner) render();

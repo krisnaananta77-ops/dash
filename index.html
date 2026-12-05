@@ -13,11 +13,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=17">
+<link rel="stylesheet" href="css/style.css?v=18">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=17","./js/app.js":"./js/app.js?v=17","./js/charts.js":"./js/charts.js?v=17","./js/cloud-config.js":"./js/cloud-config.js?v=17","./js/cloud.js":"./js/cloud.js?v=17","./js/export.js":"./js/export.js?v=17","./js/overview.js":"./js/overview.js?v=17","./js/planner.js":"./js/planner.js?v=17","./js/store.js":"./js/store.js?v=17","./js/ui.js":"./js/ui.js?v=17"}}</script>
-<script type="module" src="js/app.js?v=17"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=18","./js/app.js":"./js/app.js?v=18","./js/charts.js":"./js/charts.js?v=18","./js/cloud-config.js":"./js/cloud-config.js?v=18","./js/cloud.js":"./js/cloud.js?v=18","./js/export.js":"./js/export.js?v=18","./js/overview.js":"./js/overview.js?v=18","./js/planner.js":"./js/planner.js?v=18","./js/store.js":"./js/store.js?v=18","./js/ui.js":"./js/ui.js?v=18"}}</script>
+<script type="module" src="js/app.js?v=18"></script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
@@ -39,7 +39,6 @@
 <main id="main">
   <div class="hero">
     <div class="hero-title">
-      <p class="eyebrow" id="view-eyebrow">Your daily progress</p>
       <h1 id="view-title">Today at a glance</h1>
     </div>
     <div class="hero-status only-overview" aria-live="polite">
@@ -65,9 +64,9 @@
     <section class="card first-run" id="first-run" aria-labelledby="h-first" hidden>
       <h2 id="h-first">Log your first session</h2>
       <ol class="fr-steps">
-        <li data-step="log"><b>Time a session</b><span class="muted">Press play on Deep Work below. When you stop, tap Save to Log.</span></li>
-        <li data-step="log"><b>Or add it by hand</b><span class="muted">Already done? Open Log and enter the minutes for Study or Career.</span></li>
-        <li data-step="sync"><b>Sign in to sync</b><span class="muted">Your phone and computer then show the same progress.</span></li>
+        <li data-step="log"><b>Time a session</b></li>
+        <li data-step="log"><b>Or add it by hand</b></li>
+        <li data-step="sync"><b>Sign in to sync</b></li>
       </ol>
       <div class="btn-row">
         <a class="btn steel js-quickadd" href="#quick-add">Add by hand</a>
@@ -79,7 +78,7 @@
       <section class="glow g-deep lg" id="deep-work" aria-labelledby="h-deep">
         <h2 id="h-deep">Deep Work Time</h2>
         <button type="button" class="dw-toggle" id="dw-toggle" aria-label="Start deep work timer"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M7 5v10l8-5z"/><path class="i-pause" d="M7 5v10M13 5v10"/></svg></button>
-        <div class="dw-for"><span class="dw-for-l" id="l-dw-target">Counts toward</span><select id="dw-target" aria-labelledby="l-dw-target"></select></div>
+        <div class="dw-for"><span class="sr" id="l-dw-target">Counts toward</span><select id="dw-target" aria-labelledby="l-dw-target"></select></div>
         <p class="glow-num dw-time" id="dw-time" role="timer">0<span class="unit">h</span> 00<span class="unit">m</span> 00<span class="unit">s</span></p>
         <p class="dw-hint" id="dw-hint" aria-live="polite"></p>
         <div class="dw-actions">
@@ -125,7 +124,6 @@
     <div class="pair wide-left">
       <section class="card area-add lg" id="quick-add" aria-labelledby="h-add" tabindex="-1">
     <h2 id="h-add">Quick add</h2>
-    <p class="qa-alt" id="qa-alt">Timing it live? <button type="button" class="link-btn underline js-goto" data-goto="overview">Use the Deep Work timer</button></p>
     <form id="add-form" novalidate autocomplete="off">
       <div class="qa-timer" id="qa-timer" hidden>
         <p class="qa-timer-t"></p>
@@ -175,7 +173,7 @@
         </section>
         <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
     <h2 id="h-data">Data</h2>
-    <p class="data-local">Not synced yet: <strong id="data-pending">0</strong>. <span class="muted">Download them as a file, then run <code>/sync</code> in Claude Code to add them to the repo.</span></p>
+    <p class="data-local">Not synced yet: <strong id="data-pending">0</strong></p>
     <div class="btn-row">
       <button type="button" class="btn data-local" id="btn-pending">Download pending (.json)</button>
       <button type="button" class="btn" id="btn-xlsx">Export XLSX</button>

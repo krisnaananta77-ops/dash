@@ -186,7 +186,6 @@ export function initQuickAdd(form, ctx) {
   const catHost = $('.cat-chips');
   const memo = { study: {}, exercise: {}, career: {} };
   const strip = $('#qa-timer');
-  const alt = document.getElementById('qa-alt');
   let linked = null; // the Deep Work session this form is saving, if any
   let category = UI_CATS.includes(last.category) ? last.category : 'study';
 
@@ -220,7 +219,6 @@ export function initQuickAdd(form, ctx) {
   // Deep Work hand-off: the timer fills this form; the entry is saved from here like any other.
   function showLinked() {
     strip.hidden = !linked;
-    alt.hidden = !!linked;
     if (!linked) return;
     clear(strip.querySelector('.qa-timer-t')).append(
       el('b', { text: linked.time }), ` from the Deep Work timer · ${linked.label}`);
@@ -297,8 +295,8 @@ export function initQuickAdd(form, ctx) {
       lExtra.setAttribute('for', 'f-extra');
       slotX.append(category === 'study'
         ? el('input', { id: 'f-extra', name: 'extra', type: 'text', maxlength: '80', placeholder: 'e.g. aggregate loss ch.9', 'aria-describedby': 'e-extra', value: m.extra || '' })
-        : el('input', { id: 'f-extra', name: 'extra', type: 'text', inputmode: 'url', maxlength: '300', placeholder: 'https:// (optional)', 'aria-describedby': 'e-extra', value: m.extra || '' }));
-      lExtra.textContent = category === 'study' ? 'Topic (optional)' : 'Link (optional)';
+        : el('input', { id: 'f-extra', name: 'extra', type: 'text', inputmode: 'url', maxlength: '300', placeholder: 'https://', 'aria-describedby': 'e-extra', value: m.extra || '' }));
+      lExtra.textContent = category === 'study' ? 'Topic' : 'Link';
     }
     for (const id of ['detail', 'extra']) showError(id, '');
   }

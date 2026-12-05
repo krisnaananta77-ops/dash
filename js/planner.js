@@ -128,7 +128,7 @@ export function initPlanner(root, ctx) {
       segmented('pl-cat', UI_CATS.map((c) => [c, CAT_LABEL[c]]), ui.draftCat, (v) => { ui.draftCat = v; }, 'Task category'),
       el('div', { class: 'field' }, el('label', { for: 'pl-task', text: 'Task' }), text),
       el('div', { class: 'pl-row' },
-        el('div', { class: 'field' }, el('label', { for: 'pl-mins', text: 'Minutes (optional)' }), mins),
+        el('div', { class: 'field' }, el('label', { for: 'pl-mins', text: 'Minutes' }), mins),
         el('button', { type: 'submit', class: 'btn primary', text: 'Add task' })),
       err,
     );

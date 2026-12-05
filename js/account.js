@@ -31,8 +31,8 @@ export function renderAccount(root, m, h) {
 
   if (!m.signedIn) {
     add(el('p', { class: 'muted', text: m.localCount
-      ? `${m.localCount} ${m.localCount === 1 ? 'entry is' : 'entries are'} saved on this device only. Sign in and they move to your account, then stay in sync on your phone and computer.`
-      : 'Saved on this device only. Sign in to keep your progress in sync on your phone and computer.' }));
+      ? `${m.localCount} ${m.localCount === 1 ? 'entry' : 'entries'} on this device only. Sign in to sync them.`
+      : 'Sign in to sync your phone and computer.' }));
     if (m.message) root.append(el('p', { class: 'err', text: m.message }));
 
     if (m.sentTo) {

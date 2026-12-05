@@ -100,7 +100,7 @@ export function renderHeatmap(root, cells, targetSum) {
   const keepScroll = root.querySelector('.heat')?.scrollLeft;
   clear(root);
   const grid = el('div', { class: 'heat-grid', role: 'grid', 'aria-label': 'Minutes per day, last 12 weeks. Arrow keys move between days.' });
-  const detail = el('p', { class: 'heat-detail muted', 'aria-live': 'polite', text: 'Select a day to see its total.' });
+  const detail = el('p', { class: 'heat-detail muted', 'aria-live': 'polite', text: '' });
   const btns = new Map();
   const live = cells.filter((c) => !c.future);
   const tabCell = live.length ? live[live.length - 1] : null;
