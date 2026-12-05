@@ -90,3 +90,9 @@
 - Log filters: segmented category switch, styled date/sort/search, Clear filters.
 - Android: tap highlight off, `touch-action: manipulation`, 16px inputs, dark manifest colours, tuned layout at 412px.
 - SW cache `dp-v3`; precaches `js/overview.js` and `js/planner.js`. Tests: 218/218.
+
+## 2026-12-05: Link renamed to /dash/
+- **Request (Krisna):** a simpler link with the name Dash. Chosen: rename the repo.
+- Repo `daily-progress` renamed to `dash`: live at https://krisnaananta77-ops.github.io/dash/. Same origin, so localStorage (entries, sign-in, timer, planner) carries over.
+- New public repo `daily-progress` only redirects the old link to `/dash/`, keeping path, query and `#` (sign-in tokens), and unregisters the old `/daily-progress/` service worker.
+- **Krisna to do:** Supabase → Authentication → URL Configuration: Site URL and Redirect URLs to `https://krisnaananta77-ops.github.io/dash/`; reinstall the Android app from the new link.

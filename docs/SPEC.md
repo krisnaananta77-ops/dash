@@ -676,7 +676,7 @@ Heat levels (target sum 225): 11-28 50 -> 0.22 -> L1; 11-29 30 -> L1; 12-02 165 
 - Every command in section 4 prints the exact text shown when run against the fixture with `--now`.
 - `node scripts/validate.js` returns 0 on the fixture and 1 for each of E7 and E8.
 - No `toISOString()` or UTC conversion for local dates anywhere (lint test in 7.3).
-- `index.html` works from a project-site subpath (`/daily-progress/`): all URLs are relative.
+- `index.html` works from a project-site subpath (`/dash/`): all URLs are relative.
 - Lighthouse accessibility check has no failures for contrast, labels and tap-target size.
 
 ## 9. CLAUDE.md contents (specification)

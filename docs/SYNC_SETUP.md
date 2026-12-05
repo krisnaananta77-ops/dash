@@ -18,8 +18,9 @@ Both are meant to be public. Never paste the `service_role` key anywhere in this
 
 ## 3. Where sign-in may return to
 Authentication → URL Configuration:
-- Site URL: `https://krisnaananta77-ops.github.io/daily-progress/`
+- Site URL: `https://krisnaananta77-ops.github.io/dash/`
 - Redirect URLs: add the same URL, plus `http://localhost:8767/` for local testing.
+- The old address `https://krisnaananta77-ops.github.io/daily-progress/` is a separate redirect repo (`krisnaananta77-ops/daily-progress`) that forwards to `/dash/` and keeps the `#` part, so older sign-in emails still work.
 
 ## 4. Sign-in methods
 - **Email** is on by default. The email holds a link. To also allow typing a code (handy in the installed Android app), edit Authentication → Email Templates → Magic Link and add `Your code: {{ .Token }}`.
