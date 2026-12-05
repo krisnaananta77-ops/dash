@@ -1,3 +1,3 @@
-# daily-progress
+# Dashboard
 
-Daily progress dashboard (study, exercise, career prep). Work in progress.
+Daily progress dashboard (study, career prep). Work in progress.
