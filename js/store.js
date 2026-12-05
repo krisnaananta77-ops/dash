@@ -159,6 +159,7 @@ export function makeEntry(f, now, source, rng = Math.random) {
     const v = normalizeNotes(f[k]);
     if (v !== '') entry[k] = v;
   }
+  if (f.deep === true && (f.category === 'study' || f.category === 'career')) entry.deep = true;
   entry.source = source;
   entry.createdAt = now.iso.slice(0, 19) + OFFSET;
   return entry;
@@ -433,9 +434,9 @@ const ID_RE = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[0-9a-z]{4}$/;
 const CREATED_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})\+07:00$/;
 const FIELDS_COMMON = ['id', 'date', 'category', 'minutes', 'notes', 'source', 'createdAt', 'sample'];
 const FIELDS_BY_CATEGORY = {
-  study: ['subject', 'topic'],
+  study: ['subject', 'topic', 'deep'],
   exercise: ['type', 'intensity'],
-  career: ['activity', 'output'],
+  career: ['activity', 'output', 'deep'],
 };
 const ALL_FIELDS = new Set([...FIELDS_COMMON, ...Object.values(FIELDS_BY_CATEGORY).flat()]);
 
@@ -509,6 +510,7 @@ export function validateEntry(e, ctx = {}) {
   if (e.notes !== undefined) str('notes', 1, 280);
   if (e.source !== 'cli' && e.source !== 'browser') err('source', `must be cli or browser (got ${show(e.source)})`);
   if (e.sample !== undefined && typeof e.sample !== 'boolean') err('sample', `must be a boolean (got ${show(e.sample)})`);
+  if (e.deep !== undefined && e.deep !== true) err('deep', `must be true when present (got ${show(e.deep)})`);
   return errs;
 }
 
@@ -738,6 +740,14 @@ export function weekReport(entries, anchor, today, config = DEFAULT_CONFIG) {
   const lastDay = yesterday < end ? yesterday : end;
   const missed = lastDay >= start ? dateRange(start, lastDay).filter((d) => !(byDate.get(d)?.total > 0)) : [];
   return { start, end, isCurrent, days, totals, targets, pct, compare, topSubject, missed };
+}
+
+/** Days in a row with any logged minutes, ending today (or yesterday while today is still empty). */
+export function activeStreak(entries, today) {
+  const days = new Set(entries.filter((e) => e.date <= today && e.minutes > 0).map((e) => e.date));
+  let n = 0;
+  for (let d = days.has(today) ? today : addDays(today, -1); days.has(d); d = addDays(d, -1)) n++;
+  return n;
 }
 
 export function streaks(entries, today) {

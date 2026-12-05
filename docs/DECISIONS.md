@@ -39,3 +39,13 @@ site. Rule: never put sensitive notes (grades, health details, private links) in
 
 **Time zone rule:** all dates are computed in `Asia/Jakarta` via
 `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' })`, never `toISOString()`.
+
+## ADR-002: Per-person accounts and automatic sync (2026-12-05)
+
+**Status:** Accepted. Krisna chose Supabase, a one-time import of `data/progress.json`, and Deep Work linked to Study or Career when the timer starts.
+
+**Decision:** Anyone who opens the site gets their own data. Without signing in, entries, plans and the timer stay in that browser. Signed in (email link/code, or Google once configured), they sync through Supabase: `public.entries` (one row per entry, soft delete) and `public.user_state` (Planner + Deep Work), both behind row level security. The browser talks to Supabase with plain `fetch` (no SDK, no build step). This replaces ADR-001's "repo is the single source of truth" for the web app; `data/progress.json` and the `/log` CLI still work, and the file can be imported into an account once.
+
+**Why:** Krisna uses an Android phone and a computer and wants both to show the same progress without manual `/sync` steps.
+
+**Consequences:** The anon key in `js/cloud-config.js` is public by design; safety comes from row level security in `supabase/schema.sql`. Entries now carry an optional `deep: true` for timer sessions. Sync is last-write-wins for Planner/Deep Work state; entries never conflict because ids are unique.

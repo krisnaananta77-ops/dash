@@ -492,6 +492,47 @@ body:not([data-active=overview]) .only-overview { display: none !important; }
 @media (max-width: 600px) { .tl-item { width: 100%; } .tl-chip { margin-left: auto; } .head-sub { display: block; margin: 6px 0 0; padding: 0; border: 0; } }
 
 /* ----------------------------------------------------------------------
+   Empty state, merged week card, deep work target, sync card
+   ---------------------------------------------------------------------- */
+body:not(.is-empty) .only-empty, body.is-empty .hide-empty { display: none !important; }
+.first-run { background: radial-gradient(80% 90% at 100% 0%, rgba(245, 165, 36, .14), transparent 60%), var(--glass); }
+.fr-steps { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 14px; counter-reset: fr; }
+@media (min-width: 900px) { .fr-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+.fr-steps li { counter-increment: fr; position: relative; display: grid; gap: 2px; padding-left: 42px; }
+.fr-steps li::before { content: counter(fr); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--glass-edge); background: var(--tile); font-size: .85rem; font-weight: 600; }
+.fr-steps .muted { font-size: .92rem; }
+.first-run .btn-row .btn, .first-run .btn-row a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+.dw-for { position: relative; z-index: 1; display: block; margin-top: 10px; max-width: calc(100% - 44px); }
+.dw-for select { width: auto; max-width: 100%; min-height: 36px; padding: 4px 34px 4px 14px; border-radius: 999px; font-size: 1rem; color: #fff; background-color: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); text-overflow: ellipsis; }
+.dw-today { position: relative; z-index: 1; margin: 4px 0 0; min-height: 1.35em; font-size: .9rem; color: rgba(255, 255, 255, .72); }
+
+.wk-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill-note.trend { background: rgba(95, 211, 166, .12); border: 1px solid rgba(95, 211, 166, .35); color: var(--exercise-ink); }
+.pill-note.trend.down { background: rgba(255, 138, 128, .1); border-color: rgba(255, 138, 128, .35); color: var(--err); }
+.wk-foot { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--glass-edge); }
+.wk-foot p { margin: 0; }
+.wk-empty { margin: 24px 0 4px; }
+.tag.t-deep { background: rgba(255, 210, 122, .1); color: var(--career-ink); border-color: rgba(245, 165, 36, .4); }
+
+input[type=email] { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--text); background: var(--field); border: 1px solid var(--glass-edge); border-radius: 14px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .06); }
+input[type=email]:focus { border-color: var(--frost-edge); }
+input[type=email][aria-invalid=true] { border-color: var(--err); }
+.acc-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
+.acc-row .field { flex: 1 1 200px; margin-bottom: 0; }
+.acc-row .btn.primary { width: auto; flex: 0 0 auto; padding: 0 20px; }
+.acc-or { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
+.acc-or::before, .acc-or::after { content: ""; flex: 1; height: 1px; background: var(--glass-edge); }
+.acc-google { width: 100%; }
+.acc-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.acc-status .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--exercise); box-shadow: 0 0 8px var(--exercise); }
+.acc-status.st-syncing .dot, .acc-status.st-idle .dot { background: var(--ring); box-shadow: none; }
+.acc-status.st-offline .dot { background: var(--career); box-shadow: 0 0 8px var(--career); }
+.acc-status.st-error .dot { background: var(--err); box-shadow: none; }
+.area-account .link-btn.underline { margin-top: 6px; }
+@media (max-width: 600px) { .acc-row .btn.primary { width: 100%; } }
+
+/* ----------------------------------------------------------------------
    Android / touch: no grey tap flash, no double-tap zoom delay, no pull-to-refresh
    bounce inside scrollers, and roomier layout on narrow phones
    ---------------------------------------------------------------------- */

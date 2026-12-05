@@ -27,10 +27,10 @@
   <nav class="tabs" aria-label="Sections">
     <button type="button" class="tab" data-view="overview" aria-current="page">Overview</button>
     <button type="button" class="tab" data-view="planner">Planner</button>
-    <button type="button" class="tab" data-view="projects">Projects</button>
+    <button type="button" class="tab" data-view="log">Log</button>
     <button type="button" class="tab" data-view="goals">Goals</button>
   </nav>
-  <a class="badge" id="pending-badge" href="#data">Pending 0</a>
+  <a class="badge" id="pending-badge" href="#account">Saved on this device</a>
 </header>
 
 <div id="banners" class="banners"></div>
@@ -61,11 +61,26 @@
       </div>
     </div>
 
+    <section class="card first-run only-empty" aria-labelledby="h-first">
+      <h2 id="h-first">Log your first session</h2>
+      <ol class="fr-steps">
+        <li><b>Add an entry</b><span class="muted">Pick Study, Exercise or Career and the minutes. Takes ten seconds.</span></li>
+        <li><b>Or run the timer</b><span class="muted">Start Deep Work below, pick Study or Career, and log it when you stop.</span></li>
+        <li><b>Sign in to sync</b><span class="muted">Your phone and computer then show the same progress.</span></li>
+      </ol>
+      <div class="btn-row">
+        <a class="btn steel js-quickadd" href="#quick-add">Add entry</a>
+        <a class="btn ghost" href="#account">Set up sync</a>
+      </div>
+    </section>
+
     <div class="glow-row">
       <section class="glow g-deep" id="deep-work" aria-labelledby="h-deep">
         <h2 id="h-deep">Deep Work Time</h2>
         <button type="button" class="dw-toggle" id="dw-toggle" aria-label="Start deep work timer"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M7 5v10l8-5z"/><path class="i-pause" d="M7 5v10M13 5v10"/></svg></button>
+        <label class="dw-for"><span class="sr">Counts toward</span><select id="dw-target"></select></label>
         <p class="glow-num" id="dw-time">0m</p>
+        <p class="dw-today" id="dw-today"></p>
         <div class="dw-actions">
           <button type="button" class="link-btn" id="dw-log">Log it</button>
           <button type="button" class="link-btn" id="dw-reset">Reset</button>
@@ -76,20 +91,19 @@
       <section class="glow g-career c-career" aria-labelledby="h-g-career"><h2 id="h-g-career">Career</h2><div class="glow-foot" data-cat="career"></div></section>
     </div>
 
-    <div class="pair wide-left">
-      <section class="card area-chart" aria-labelledby="h-chart">
-    <div class="card-head">
-      <h2 id="h-chart">This week</h2>
-      <span class="pill-note dark" id="week-total">Total: 0 min</span>
-    </div>
-    <span class="pill-note light" id="week-peak" hidden>Peak: Mon</span>
-    <div class="chart-wrap" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
-  </section>
-      <section class="card area-heat" aria-labelledby="h-heat">
-    <h2 id="h-heat">Last 12 weeks</h2>
-    <div id="heatmap"></div>
-  </section>
-    </div>
+    <section class="card area-chart" aria-labelledby="h-chart">
+      <div class="card-head">
+        <h2 id="h-chart">This week</h2>
+        <div class="wk-badges">
+          <span class="pill-note dark" id="week-total">Total: 0 min</span>
+          <span class="pill-note trend" id="week-trend" hidden></span>
+        </div>
+      </div>
+      <span class="pill-note light hide-empty" id="week-peak" hidden>Peak: Mon</span>
+      <div class="chart-wrap hide-empty" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
+      <p class="wk-empty only-empty muted">The chart fills in after your first entry.</p>
+      <div class="wk-foot hide-empty" id="week-foot"></div>
+    </section>
 
     <section class="card area-timeline" aria-labelledby="h-timeline">
       <div class="card-head">
@@ -98,8 +112,16 @@
       </div>
       <ul class="tl" id="timeline"></ul>
     </section>
+  </div>
 
-    <div class="pair">
+  <div class="view" data-view="planner" hidden>
+  <section class="card area-plan" id="planning" aria-labelledby="h-plan">
+    <h2 id="h-plan">Planning</h2>
+  </section>
+  </div>
+
+  <div class="view" data-view="log" hidden>
+    <div class="pair wide-left">
       <section class="card area-add" id="quick-add" aria-labelledby="h-add" tabindex="-1">
     <h2 id="h-add">Quick add</h2>
     <form id="add-form" novalidate autocomplete="off">
@@ -142,13 +164,17 @@
     </form>
   </section>
       <div class="stack">
-        <section class="card area-streaks" aria-labelledby="h-streaks">
-    <h2 id="h-streaks">Streaks</h2>
-    <ul class="streaks" id="streaks"></ul>
-  </section>
-        <section class="card area-insights" aria-labelledby="h-insights">
-    <h2 id="h-insights">This week</h2>
-    <div id="insights" class="insights"></div>
+        <section class="card area-account" id="account" aria-labelledby="h-account" tabindex="-1">
+          <h2 id="h-account">Sync</h2>
+        </section>
+        <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
+    <h2 id="h-data">Data</h2>
+    <p class="data-local">Not synced yet: <strong id="data-pending">0</strong>. <span class="muted">Download them as a file, then run <code>/sync</code> in Claude Code to add them to the repo.</span></p>
+    <div class="btn-row">
+      <button type="button" class="btn data-local" id="btn-pending">Download pending (.json)</button>
+      <button type="button" class="btn" id="btn-xlsx">Export XLSX</button>
+      <button type="button" class="btn" id="btn-csv">Export CSV</button>
+    </div>
   </section>
       </div>
     </div>
@@ -182,36 +208,26 @@
     <div id="log-table"></div>
     <button type="button" class="btn" id="log-more" hidden>Show more</button>
   </section>
-
-    <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
-    <h2 id="h-data">Data</h2>
-    <p>Pending in this browser: <strong id="data-pending">0</strong>. <span class="muted">Download the pending file, then run <code>/sync</code> in Claude Code to commit it.</span></p>
-    <div class="btn-row">
-      <button type="button" class="btn" id="btn-pending">Download pending (.json)</button>
-      <button type="button" class="btn" id="btn-xlsx">Export XLSX</button>
-      <button type="button" class="btn" id="btn-csv">Export CSV</button>
-    </div>
-  </section>
-  </div>
-
-  <div class="view" data-view="planner" hidden>
-  <section class="card area-plan" id="planning" aria-labelledby="h-plan">
-    <h2 id="h-plan">Planning</h2>
-  </section>
-  </div>
-
-  <div class="view" data-view="projects" hidden>
-    <section class="card area-soon" aria-labelledby="h-projects">
-      <h2 id="h-projects">Projects</h2>
-      <p class="soon">Nothing here yet. This tab is ready for project tracking in a later step.</p>
-    </section>
   </div>
 
   <div class="view" data-view="goals" hidden>
-    <section class="card area-soon" aria-labelledby="h-goals">
-      <h2 id="h-goals">Goals</h2>
-      <p class="soon">Nothing here yet. Weekly goals live in Planner for now.</p>
+    <section class="card goals-empty only-empty" aria-labelledby="h-goals-empty">
+      <h2 id="h-goals-empty">Streaks start with your first entry</h2>
+      <p class="muted">Log one session and this page shows your streaks and the last 12 weeks. Weekly goals live in Planner.</p>
     </section>
+    <div class="pair hide-empty">
+      <section class="card area-streaks" aria-labelledby="h-streaks">
+        <div class="card-head">
+          <h2 id="h-streaks">Streaks</h2>
+          <button type="button" class="link-btn underline js-goto" data-goto="planner">Weekly goals</button>
+        </div>
+        <ul class="streaks" id="streaks"></ul>
+      </section>
+      <section class="card area-heat" aria-labelledby="h-heat">
+        <h2 id="h-heat">Last 12 weeks</h2>
+        <div id="heatmap"></div>
+      </section>
+    </div>
   </div>
 </main>
 

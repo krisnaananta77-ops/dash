@@ -1,5 +1,5 @@
-// Planning: weekly goals + targets, and daily task lists. Stored only in this browser (localStorage),
-// never in data/progress.json, so it stays out of the public repo.
+// Planning: weekly goals + targets, and daily task lists. Stored in this browser (localStorage) and, when
+// signed in, in the private user_state row (js/cloud.js); never in data/progress.json, so it stays out of the public repo.
 import { CATEGORIES, WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport } from './store.js';
 import { el, clear, CAT_LABEL, prettyDate } from './ui.js';
 
@@ -249,5 +249,7 @@ export function initPlanner(root, ctx) {
     render,
     tasksFor: (d) => (data.days[d] || []).map((t) => ({ ...t })),
     openDay(d) { ui.day = d; ui.view = 'daily'; render(); },
+    /** Plans changed on another device: read them again without saving. */
+    reload() { data = load(); render(); },
   };
 }

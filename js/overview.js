@@ -1,6 +1,6 @@
 // Overview pieces: the day row, the glowing category cards, the deep work timer and the daily plan list.
 import { CATEGORIES, WEEKDAY_NAMES, weekdayIndex, dayNumber, jakartaNow } from './store.js';
-import { el, clear, CAT_LABEL } from './ui.js';
+import { el, clear, CAT_LABEL, fmtHM } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -14,21 +14,27 @@ export function renderDayline(els, { day, today, done, total }) {
   els.next.disabled = day >= today;
 }
 
-export function renderStatus(els, { done, total, minutes, isToday }) {
-  let t; let s;
-  if (total && done === total) { t = isToday ? 'All done for today!' : 'Every goal was done.'; s = `${minutes} min logged. Nice work.`; }
-  else if (done) { t = 'Keep it going!'; s = `${done} of ${total} goals done, ${minutes} min logged.`; }
-  else if (total) { t = isToday ? "Let's get started" : 'Nothing finished'; s = `${total} goals planned${isToday ? ' for today' : ''}.`; }
-  else { t = 'A free day'; s = minutes ? `${minutes} min logged.` : 'Nothing planned yet.'; }
+/** Real numbers instead of slogans: "3-day streak · 2h 10m this week" over "2/6 goals today · 45m logged". */
+export function renderStatus(els, { done, total, minutes, isToday, day, streak, weekMinutes, empty }) {
+  let t;
+  if (empty) t = 'No sessions logged yet';
+  else if (streak > 1) t = `${streak}-day streak · ${fmtHM(weekMinutes)} this week`;
+  else t = `${fmtHM(weekMinutes)} this week`;
+  const when = isToday ? 'today' : `on ${WEEKDAY_NAMES[weekdayIndex(day)]}`;
+  const parts = [];
+  if (total) parts.push(`${done}/${total} goals ${when}`);
+  if (minutes) parts.push(`${fmtHM(minutes)} logged`);
+  else if (!total) parts.push(`nothing planned ${when}`);
   els.title.textContent = t;
-  els.sub.textContent = s;
+  els.sub.textContent = parts.join(' · ');
 }
 
 // ---------------------------------------------------------------- glowing category cards
 
 const prevPct = {};
 
-export function renderCatCards(hosts, { totals, targets }) {
+/** deep = minutes of today's deep work per category. With no entries at all the card shows the target, not a big 0. */
+export function renderCatCards(hosts, { totals, targets, deep = {}, empty }) {
   for (const host of hosts) {
     const c = host.dataset.cat;
     const got = totals[c] || 0;
@@ -44,8 +50,15 @@ export function renderCatCards(hosts, { totals, targets }) {
       num = host.querySelector('.glow-num');
       void host.offsetWidth; // start the bar at its old width so the change animates
     }
-    clear(num).append(String(got), el('span', { class: 'unit', text: ' min' }));
-    host.querySelector('.glow-sub').textContent = pct >= 100 ? `Target ${target} min ✓` : `${pct}% of ${target} min`;
+    const sub = host.querySelector('.glow-sub');
+    if (empty) {
+      clear(num).append(String(target), el('span', { class: 'unit', text: ' min' }));
+      sub.textContent = 'Daily target';
+    } else {
+      clear(num).append(String(got), el('span', { class: 'unit', text: ' min' }));
+      const base = pct >= 100 ? `Target ${target} min ✓` : `${pct}% of ${target} min`;
+      sub.textContent = deep[c] ? `${base} · ${fmtHM(deep[c])} deep` : base;
+    }
     const bar = host.querySelector('.glow-bar');
     bar.setAttribute('aria-valuemax', String(target));
     bar.setAttribute('aria-valuenow', String(Math.min(got, target)));
@@ -98,12 +111,19 @@ const fmtDuration = (secs) => {
   return h ? `${h}h ${m % 60}m` : `${m}m`;
 };
 
-/** ctx = {key, store:{get,set}, onLog(minutes)}. Tracks focus time for the current Jakarta day. */
+const fmtTarget = (t) => (t.category === 'study' ? `Study \u00b7 ${t.detail}` : `Career \u00b7 ${t.detail.replace(/-/g, ' ')}`);
+
+/**
+ * ctx = {key, store:{get,set}, getConfig(), onLog(minutes, target)}. Tracks focus time for the current Jakarta day.
+ * The session counts toward Study (a subject) or Career (an activity), picked before or while the timer runs.
+ * Returns {reload(), setTodayDeep(text)}.
+ */
 export function initDeepWork(root, ctx) {
   const timeEl = root.querySelector('#dw-time');
   const toggle = root.querySelector('#dw-toggle');
   const logBtn = root.querySelector('#dw-log');
   const resetBtn = root.querySelector('#dw-reset');
+  const pick = root.querySelector('#dw-target');
   let st = load();
   let tick = null;
 
@@ -117,9 +137,33 @@ export function initDeepWork(root, ctx) {
   const save = () => ctx.store.set(ctx.key, JSON.stringify(st));
   const elapsed = () => st.secs + (st.since !== null ? Math.max(0, nowSecs().secs - st.since) : 0);
 
+  // ------------------------------------------------------------ what the session counts toward
+  function options() {
+    const cfg = ctx.getConfig();
+    return [
+      ...cfg.subjects.map((x) => ({ category: 'study', detail: x.name })),
+      ...cfg.careerActivities.map((x) => ({ category: 'career', detail: x.id })),
+    ];
+  }
+  const valueOf = (t) => `${t.category}:${t.detail}`;
+  function buildPicker() {
+    const opts = options();
+    const groups = [['study', 'Study'], ['career', 'Career']].map(([c, label]) => el('optgroup', { label },
+      opts.filter((o) => o.category === c).map((o) => el('option', { value: valueOf(o), text: fmtTarget(o) }))));
+    clear(pick).append(...groups);
+    if (!st.target || !opts.some((o) => valueOf(o) === valueOf(st.target))) st.target = opts[0] || null;
+    if (st.target) pick.value = valueOf(st.target);
+  }
+  pick.addEventListener('change', () => {
+    const [category, ...rest] = pick.value.split(':');
+    st.target = { category, detail: rest.join(':') };
+    save();
+    paint();
+  });
+
   function rollover() {
     const n = nowSecs();
-    if (st.date !== n.date) { st = { date: n.date, secs: 0, since: st.since !== null ? n.secs : null }; save(); }
+    if (st.date !== n.date) { st = { ...st, date: n.date, secs: 0, since: st.since !== null ? n.secs : null }; save(); }
   }
 
   function paint() {
@@ -131,6 +175,7 @@ export function initDeepWork(root, ctx) {
     toggle.setAttribute('aria-label', running ? 'Pause deep work timer' : 'Start deep work timer');
     toggle.setAttribute('aria-pressed', String(running));
     logBtn.disabled = e < 60;
+    logBtn.textContent = st.target ? `Log to ${st.target.category === 'study' ? 'Study' : 'Career'}` : 'Log it';
     resetBtn.disabled = e === 0;
   }
 
@@ -144,13 +189,21 @@ export function initDeepWork(root, ctx) {
   }
 
   toggle.addEventListener('click', () => run(st.since === null));
-  resetBtn.addEventListener('click', () => { st = { date: nowSecs().date, secs: 0, since: null }; run(false); });
+  resetBtn.addEventListener('click', () => { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); });
   logBtn.addEventListener('click', () => {
     const mins = Math.round(elapsed() / 60);
-    if (mins < 1) return;
-    st = { date: nowSecs().date, secs: 0, since: null };
+    if (mins < 1 || !st.target) return;
+    const target = st.target;
+    st = { date: nowSecs().date, secs: 0, since: null, target };
     run(false);
-    ctx.onLog(mins);
+    ctx.onLog(mins, target);
   });
+  buildPicker();
   run(st.since !== null);
+  return {
+    /** State changed on another device: pick it up without writing it back. */
+    reload() { st = load(); buildPicker(); clearInterval(tick); tick = st.since !== null ? setInterval(paint, 1000) : null; paint(); },
+    setTodayDeep(text) { root.querySelector('#dw-today').textContent = text; },
+    label: fmtTarget,
+  };
 }

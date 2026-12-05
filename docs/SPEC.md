@@ -63,6 +63,7 @@ Unknown fields are errors. A field that does not belong to the entry's category 
 | `source` | string | all | `cli` or `browser` |
 | `createdAt` | string | all | `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$`, real date and time |
 | `sample` | boolean | optional | present and `true` only for test data; writers never emit `false` (validator tolerates it) |
+| `deep` | boolean | study, career: optional | present and `true` only for sessions logged from the Deep Work timer (2026-12-05) |
 
 `date` is the day the activity counts for. `createdAt` and `id` record when it was entered, so a backdated entry has an earlier `date` than its `id`. Validation messages are in 2.5.
 

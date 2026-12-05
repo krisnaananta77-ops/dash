@@ -39,23 +39,34 @@ export function renderStreaks(root, s) {
   }
 }
 
-export function renderInsights(root, r) {
+/** "3h 10m", "45m", "2h". */
+export const fmtHM = (min) => {
+  const m = Math.max(0, Math.round(min || 0));
+  if (m < 60) return `${m}m`;
+  return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`;
+};
+
+/** Footer of the merged "This week" card: top subject and how many days had a session. */
+export function renderWeekFoot(root, r) {
   clear(root);
-  const c = r.compare;
-  const what = c.kind === 'sameDays' ? 'same days last week' : 'the week before';
-  root.append(el('p', {}, el('b', { text: `${fmt(c.thisMinutes)} min` }), ` vs ${fmt(c.lastMinutes)} ${what} `, el('span', { class: 'delta', text: `(${c.pctText})` })));
-  root.append(el('p', { text: r.topSubject ? `Top subject: ${r.topSubject.name}, ${r.topSubject.minutes} min` : 'Top subject: none yet' }));
-  root.append(el('p', { text: r.missed.length ? `Days missed: ${r.missed.length} (${r.missed.map((d) => WEEKDAY_NAMES[weekdayIndex(d)]).join(', ')})` : 'Days missed: none' }));
+  const past = r.days.filter((d) => !d.future);
+  const active = past.filter((d) => d.totals.total > 0).length;
+  root.append(
+    el('p', {}, el('span', { class: 'muted', text: 'Top subject ' }), el('b', { text: r.topSubject ? r.topSubject.name : 'none yet' }), r.topSubject ? el('span', { class: 'muted', text: ` · ${fmtHM(r.topSubject.minutes)}` }) : null),
+    el('p', {}, el('span', { class: 'muted', text: 'Days with a session ' }), el('b', { text: `${active} of ${past.length}` })),
+  );
 }
 
 // ---------------------------------------------------------------- pending bar
 
-export function renderPendingBar(root, count, exportable) {
-  root.badge.textContent = `Pending ${count}`;
-  root.badge.classList.toggle('has', count > 0);
-  root.count.textContent = String(count);
-  root.pendingBtn.disabled = count === 0;
-  root.pendingBtn.title = count === 0 ? 'Nothing pending' : '';
+/** badge = {text, warn}; local = count of entries kept only in this browser (device-only and test modes). */
+export function renderPendingBar(root, { badge, local, showLocal }, exportable) {
+  root.badge.textContent = badge.text;
+  root.badge.classList.toggle('has', !!badge.warn);
+  root.count.textContent = String(local);
+  root.pendingBtn.disabled = local === 0;
+  root.pendingBtn.title = local === 0 ? 'Nothing pending' : '';
+  for (const n of document.querySelectorAll('.data-local')) n.hidden = !showLocal;
   for (const b of [root.csvBtn, root.xlsxBtn]) {
     if (!exportable) { b.disabled = true; b.title = 'Nothing to export yet'; }
   }
@@ -91,7 +102,9 @@ function detailNodes(e) {
   return parts;
 }
 
-export function renderTable(root, entries, pendingIds, onRemove, emptyText, sort, onSort) {
+/** marks = {pendingIds:Set, removableIds:Set, pendingLabel} */
+export function renderTable(root, entries, marks, onRemove, emptyText, sort, onSort) {
+  const { pendingIds, removableIds, pendingLabel = 'pending' } = marks;
   clear(root);
   if (!entries.length) { root.append(el('p', { class: 'empty', text: emptyText })); return; }
   const frag = document.createDocumentFragment();
@@ -99,12 +112,13 @@ export function renderTable(root, entries, pendingIds, onRemove, emptyText, sort
   for (const e of entries) {
     const isPending = pendingIds.has(e.id);
     const tags = el('td', { class: 'c-tags', 'data-label': 'Tags' });
-    if (isPending) tags.append(el('span', { class: 'tag t-pending', text: 'pending' }));
+    if (isPending) tags.append(el('span', { class: 'tag t-pending', text: pendingLabel }));
+    if (e.deep) tags.append(el('span', { class: 'tag t-deep', text: 'deep work' }));
     if (e.sample) tags.append(el('span', { class: 'tag t-sample', text: 'sample' }));
-    if (isPending) {
+    if (removableIds.has(e.id)) {
       tags.append(el('button', {
         type: 'button', class: 'btn small', text: 'Remove', 'data-id': e.id,
-        'aria-label': `Remove pending entry: ${e.date} ${e.category} ${e.minutes} minutes`,
+        'aria-label': `Remove entry: ${e.date} ${e.category} ${e.minutes} minutes`,
         onclick: () => onRemove(e.id),
       }));
     }
@@ -311,7 +325,7 @@ export function initQuickAdd(form, ctx) {
   buildCategory();
   syncPresets();
   return {
-    focusMinutes: () => minutes.focus(),
+    focusMinutes: () => minutes.focus({ preventScroll: true }),
     setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
   };
 }

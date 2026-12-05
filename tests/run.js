@@ -1009,6 +1009,23 @@ function walk(dir, acc = []) {
   return acc;
 }
 const sources = () => [...walk(join(ROOT, 'js')), ...walk(join(ROOT, 'scripts'))];
+t('deep work: makeEntry keeps deep:true for study and career only; validateEntry accepts true, rejects other values', () => {
+  const now = S.parseNowOverride(NOW);
+  const study = S.makeEntry({ date: '2026-12-05', category: 'study', minutes: 50, subject: 'Loss Models', deep: true }, now, 'browser');
+  assert.equal(study.deep, true);
+  assert.deepEqual(S.validateEntry(study, { today: '2026-12-05' }), []);
+  const ex = S.makeEntry({ date: '2026-12-05', category: 'exercise', minutes: 30, type: 'run', deep: true }, now, 'browser');
+  assert.equal(ex.deep, undefined);
+  assert.ok(S.validateEntry({ ...ex, deep: true }, { today: '2026-12-05' }).some((e) => e.path === 'deep'));
+  assert.ok(S.validateEntry({ ...study, deep: false }, { today: '2026-12-05' }).some((e) => e.path === 'deep'));
+});
+t('activeStreak counts days with any entry, today optional', () => {
+  const e = (date) => ({ date, minutes: 10 });
+  assert.equal(S.activeStreak([], '2026-12-05'), 0);
+  assert.equal(S.activeStreak([e('2026-12-03'), e('2026-12-04')], '2026-12-05'), 2);
+  assert.equal(S.activeStreak([e('2026-12-03'), e('2026-12-04'), e('2026-12-05')], '2026-12-05'), 3);
+  assert.equal(S.activeStreak([e('2026-12-02'), e('2026-12-04')], '2026-12-05'), 1);
+});
 t('lint: no toISOString, getTimezoneOffset, Date.parse or date-string new Date( in js/ and scripts/', () => {
   const files = sources();
   assert.ok(files.length >= 3);

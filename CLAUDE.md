@@ -32,6 +32,7 @@ Static dashboard plus Claude Code slash commands for logging study, exercise and
 - `tests/run.js` and `tests/fixtures/sample-progress.json`: tests and the 10-entry sample (the only place sample data lives).
 - `exports/` and `.cache/` (downloaded SheetJS) are gitignored.
 - Browser UI (`index.html`, `css/`, `js/app.js`, `js/ui.js`, `js/charts.js`, `js/export.js`) is built separately.
+- Sync (ADR-002): `js/cloud.js` (Supabase auth + REST over fetch, outbox, auto sync), `js/cloud-config.js` (public URL + anon key), `js/account.js` (Sync card), `supabase/schema.sql`, setup in `docs/SYNC_SETUP.md`.
 
 ## Running
 

@@ -1,11 +1,13 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
-  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
-  heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
+  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks, activeStreak,
+  heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp, makeEntry,
 } from './store.js';
 import {
-  renderStreaks, renderInsights, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate,
+  renderStreaks, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
 } from './ui.js';
+import { createCloud } from './cloud.js';
+import { renderAccount } from './account.js';
 import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
@@ -40,13 +42,30 @@ const chartCanvas = document.getElementById('week-chart');
 let chartsReady = false;
 let quickAdd = null;
 let planner = null;
+let deepWork = null;
+let cloud = null;
 let servedOffline = false;
+// Sign-in form state for the Sync card.
+const acct = { sentTo: '', busy: false, message: '' };
 
 // ---------------------------------------------------------------- storage
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+const signedIn = () => !!cloud && cloud.signedIn();
+
+// Planner and Deep Work save through this: a real change marks the account state for upload.
+const syncedStore = {
+  get: store.get,
+  set(k, v) {
+    const changed = store.get(k) !== v;
+    const ok = store.set(k, v);
+    if (changed && signedIn()) cloud.markStateDirty();
+    return ok;
+  },
 };
 
 export function loadPending() {
@@ -79,8 +98,19 @@ export function renderAnimated() {
   if (typeof document.startViewTransition === 'function' && !reduce) document.startViewTransition(() => render());
   else render();
 }
-export function addPending(entry) { savePending([...state.pending, entry]); renderAnimated(); }
-export function removePending(id) { savePending(state.pending.filter((e) => e.id !== id)); renderAnimated(); }
+// Where entries come from: the test file (test mode), the account (signed in) or this browser only.
+function refreshSources() {
+  if (signedIn()) { state.committed = cloud.entries(); return; }
+  if (!testMode) state.committed = [];
+}
+export function addPending(entry) {
+  if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending([...state.pending, entry]);
+  renderAnimated();
+}
+export function removePending(id) {
+  if (signedIn()) { cloud.remove(id); refreshSources(); } else savePending(state.pending.filter((e) => e.id !== id));
+  renderAnimated();
+}
 
 function loadLast() {
   try { return JSON.parse(store.get(LAST_KEY) || '{}') || {}; } catch { return {}; }
@@ -107,7 +137,14 @@ async function loadData() {
   } catch (e) {
     banner(banners, 'config', `Could not load data/config.json (${e.message}). Using defaults.`);
   }
-  const path = dataPath || 'data/progress.json';
+  // Outside test mode the repo file is no longer shown to every visitor: each person sees their own
+  // entries (this browser, or their account). The file stays available for a one-time import.
+  if (!testMode) {
+    try { state.repo = (await fetchJson('data/progress.json')).entries || []; } catch { state.repo = []; }
+    if (servedOffline) banner(banners, 'offline', 'Offline \u2014 changes are kept on this device and sync when you are back online.', 'warn');
+    return;
+  }
+  const path = dataPath;
   try {
     const data = await fetchJson(path);
     const ctx = { config: state.config, today: clock().date };
@@ -176,7 +213,12 @@ export function render() {
   const { config } = state;
   const all = combine(state.committed, state.pending);
   const committedIds = new Set(state.committed.map((e) => e.id));
-  const pendingIds = new Set(state.pending.filter((e) => !committedIds.has(e.id)).map((e) => e.id));
+  const localIds = new Set(state.pending.filter((e) => !committedIds.has(e.id)).map((e) => e.id));
+  const cloudOn = signedIn();
+  const pendingIds = cloudOn ? cloud.unsent() : localIds;
+  const removableIds = cloudOn ? new Set(all.filter((e) => !e.sample).map((e) => e.id)) : localIds;
+  const empty = all.length === 0;
+  document.body.classList.toggle('is-empty', empty);
 
   if (!state.day || state.day > today) state.day = today;
   const day = state.day;
@@ -186,12 +228,29 @@ export function render() {
   const goals = dayGoals(all, day, config);
   const done = goals.filter((g) => g.state === 'done').length;
   renderDayline({ num: $('day-num'), mon: $('day-mon'), label: $('day-label'), goals: $('goals-done'), next: $('day-next') }, { day, today, done, total: goals.length });
-  renderStatus({ title: $('status-title'), sub: $('status-sub') }, { done, total: goals.length, minutes: totals.total, isToday: day === today });
-  renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets });
+  const week = weekReport(all, today, today, config);
+  renderStatus({ title: $('status-title'), sub: $('status-sub') }, {
+    done, total: goals.length, minutes: totals.total, isToday: day === today, day,
+    streak: activeStreak(all, today), weekMinutes: week.totals.total, empty,
+  });
+  const deep = {};
+  for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
+  renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets, deep, empty });
+  const deepToday = (deep.study || 0) + (deep.career || 0);
+  deepWork?.setTodayDeep(deepToday ? `${fmtHM(deepToday)} logged ${day === today ? 'today' : 'this day'}` : '');
   renderTimeline($('timeline'), $('tl-count'), goals, day === today);
   renderStreaks($('streaks'), streaks(all, today));
-  const week = weekReport(all, today, today, config);
-  renderInsights($('insights'), week);
+  renderWeekFoot($('week-foot'), week);
+  const trend = $('week-trend');
+  const c = week.compare;
+  trend.hidden = empty || c.lastMinutes === 0;
+  trend.textContent = `${c.pctText} vs last week`;
+  trend.classList.toggle('down', c.delta < 0);
+  if (document.body.dataset.active === 'overview') {
+    $('view-title').textContent = prettyDate(today);
+    const todayMin = dayTotals(all, today).total;
+    $('view-eyebrow').textContent = todayMin ? `${fmtHM(todayMin)} logged today` : 'Nothing logged today yet';
+  }
   const targetSum = config.targets.study + config.targets.exercise + config.targets.career;
   renderHeatmap($('heatmap'), heatCells(all, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
@@ -203,8 +262,8 @@ export function render() {
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
-  renderTable(tableEls(), shown, pendingIds, removePending,
-    all.length === 0 ? 'No entries yet \u2014 log one below or run /log in Claude Code' : filtered ? 'No entries match these filters.' : 'No entries.', state.sort, setSort);
+  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'pending' }, removePending,
+    all.length === 0 ? 'No entries yet \u2014 add one with Quick add.' : filtered ? 'No entries match these filters.' : 'No entries.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
   sel.selectedIndex = opt;
@@ -214,13 +273,86 @@ export function render() {
   $('flt-clear').hidden = !filtered;
   if (planner) planner.render();
 
-  renderPendingBar(dataEls(), pendingIds.size, all.length > 0);
+  renderPendingBar(dataEls(), { badge: badgeState(localIds.size), local: localIds.size, showLocal: !cloudOn }, all.length > 0);
+  renderAccountCard();
   if (all.length > 0) { $('btn-csv').disabled = false; $('btn-csv').title = ''; }
   const xl = $('btn-xlsx');
   if (all.length > 0) {
     xl.disabled = !hasXlsx();
     xl.title = hasXlsx() ? '' : 'SheetJS failed to load';
   }
+}
+
+// ---------------------------------------------------------------- sync badge and account card
+
+function badgeState(local) {
+  if (testMode) return { text: `Pending ${local}`, warn: local > 0 };
+  if (!cloud?.configured) return { text: 'Saved on this device', warn: false };
+  if (!signedIn()) return { text: local ? `Not synced \u00b7 ${local}` : 'Sign in to sync', warn: local > 0 };
+  const s = cloud.status();
+  if (s.state === 'syncing') return { text: 'Syncing\u2026', warn: false };
+  if (s.state === 'offline') return { text: s.waiting ? `Offline \u00b7 ${s.waiting}` : 'Offline', warn: s.waiting > 0 };
+  if (s.state === 'error') return { text: 'Sync problem', warn: true };
+  return { text: s.waiting ? `Saving ${s.waiting}` : 'Synced', warn: false };
+}
+
+function repoImportCount() {
+  if (!signedIn() || !state.repo?.length) return 0;
+  const have = new Set(state.committed.map((e) => e.id));
+  return state.repo.filter((e) => !have.has(e.id)).length;
+}
+
+function renderAccountCard() {
+  if (testMode) { $('account').hidden = true; return; }
+  const on = signedIn();
+  renderAccount($('account'), {
+    configured: !!cloud?.configured, signedIn: on, email: on ? cloud.email() : '',
+    status: on ? cloud.status() : null, sentTo: acct.sentTo, busy: acct.busy, message: acct.message,
+    importCount: repoImportCount(), localCount: on ? 0 : state.pending.length,
+  }, {
+    async sendLink(email) {
+      acct.busy = true; acct.message = ''; render();
+      try { await cloud.sendLink(email); acct.sentTo = email; } catch (e) { acct.message = `Could not send the email: ${e.message}`; }
+      acct.busy = false; render();
+    },
+    async verify(email, code) {
+      acct.busy = true; acct.message = ''; render();
+      try { await cloud.verifyCode(email, code); acct.sentTo = ''; afterSignIn(); } catch (e) { acct.message = `That code did not work: ${e.message}`; }
+      acct.busy = false; render();
+    },
+    google: () => cloud.signInWithGoogle(),
+    resetEmail() { acct.sentTo = ''; acct.message = ''; render(); },
+    syncNow: () => cloud.sync({ full: true }),
+    async signOut() {
+      const w = cloud.status().waiting;
+      if (w && !window.confirm(`${w} change(s) have not reached your account yet and will be lost on this device. Sign out anyway?`)) return;
+      await cloud.signOut();
+      refreshSources();
+      render();
+      toast('Signed out. Your data stays in your account.');
+    },
+    importRepo() {
+      const ctx = { config: state.config, today: clock().date };
+      const have = new Set(state.committed.map((e) => e.id));
+      const good = state.repo.filter((e) => !have.has(e.id) && validateEntry(e, ctx).length === 0);
+      cloud.adopt(good);
+      refreshSources();
+      render();
+      toast(`Imported ${good.length} entries from data/progress.json.`);
+    },
+  });
+}
+
+/** After any sign-in: entries made on this device before move into the account, then sync starts. */
+function afterSignIn() {
+  if (state.pending.length) {
+    cloud.adopt(state.pending);
+    toast(`${state.pending.length} entries from this device moved into your account.`);
+    savePending([]);
+  }
+  refreshSources();
+  cloud.start();
+  cloud.sync({ full: true });
 }
 
 // ---------------------------------------------------------------- events
@@ -280,7 +412,8 @@ function startCharts() {
 // ---------------------------------------------------------------- top tabs (Overview, Planner, Projects, Goals)
 
 const VIEW_KEY = 'dp.view.v1';
-const VIEW_TITLES = { overview: 'Today at a glance', planner: 'Plan your days', projects: 'Projects', goals: 'Goals' };
+const VIEW_TITLES = { overview: 'Today', planner: 'Plan your days', log: 'Your log', goals: 'Streaks and consistency' };
+const LOG_HASHES = ['#quick-add', '#data', '#account'];
 
 function showView(name) {
   if (!VIEW_TITLES[name]) name = 'overview';
@@ -289,18 +422,25 @@ function showView(name) {
     if (t.dataset.view === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   $('view-title').textContent = VIEW_TITLES[name];
-  $('view-eyebrow').textContent = name === 'overview' ? 'Your daily progress' : document.body.dataset.date || '';
+  $('view-eyebrow').textContent = document.body.dataset.date || '';
   document.body.dataset.active = name;
   store.set(VIEW_KEY, name);
+  if (name === 'overview' && planner) render();
 }
 
 function setupTabs() {
   // Jump (not smooth-scroll) to the top on a tab switch: the cards animate in instead, so the page never scrolls and swaps at once.
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { showView(t.dataset.view); window.scrollTo({ top: 0, behavior: 'instant' }); }));
-  // Links into the overview (#quick-add, #today, #data) switch back to it first.
-  const toOverview = () => { if (['#quick-add', '#today', '#data'].includes(location.hash)) showView('overview'); };
-  window.addEventListener('hashchange', toOverview);
-  $('pending-badge').addEventListener('click', () => showView('overview'));
+  // In-page links switch to the tab that holds their target first.
+  const follow = () => {
+    if (LOG_HASHES.includes(location.hash)) showView('log');
+    else if (location.hash === '#today') showView('overview');
+  };
+  window.addEventListener('hashchange', follow);
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a[href^="#"]');
+    if (a && LOG_HASHES.includes(a.getAttribute('href'))) showView('log');
+  });
   document.querySelectorAll('.js-goto').forEach((b) => b.addEventListener('click', () => {
     showView(b.dataset.goto);
     if (b.dataset.goto === 'planner') planner?.openDay(state.day || clock().date);
@@ -309,11 +449,13 @@ function setupTabs() {
   document.querySelectorAll('.js-quickadd').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); }));
   $('day-prev').addEventListener('click', () => { state.day = addDays(state.day || clock().date, -1); render(); });
   $('day-next').addEventListener('click', () => { state.day = addDays(state.day || clock().date, 1); render(); });
-  showView(location.hash && location.hash !== '#' ? 'overview' : store.get(VIEW_KEY) || 'overview');
+  showView(LOG_HASHES.includes(location.hash) ? 'log' : location.hash === '#today' ? 'overview' : store.get(VIEW_KEY) || 'overview');
+  // The browser tried to scroll to the hash while its tab was still hidden: do it now.
+  if (['#data', '#account'].includes(location.hash)) requestAnimationFrame(() => $(location.hash.slice(1))?.scrollIntoView({ block: 'start' }));
 }
 
 function goQuickAdd() {
-  showView('overview');
+  showView('log');
   $('quick-add').scrollIntoView({ block: 'start' });
   quickAdd?.focusMinutes();
 }
@@ -368,6 +510,23 @@ export async function init() {
   // Pending entries that now exist in committed data were synced: drop them.
   const ids = new Set(state.committed.map((e) => e.id));
   if (state.pending.some((e) => ids.has(e.id))) savePending(state.pending.filter((e) => !ids.has(e.id)));
+  if (!testMode) {
+    cloud = createCloud({
+      store,
+      validate: (e) => validateEntry(e, { config: state.config, today: clock().date }).length === 0,
+      getState: () => ({ planner: JSON.parse(store.get(PLAN_KEY) || 'null'), deep: JSON.parse(store.get(DEEP_KEY) || 'null') }),
+      setState({ planner: p, deep: d }) {
+        if (p) store.set(PLAN_KEY, JSON.stringify(p));
+        if (d) store.set(DEEP_KEY, JSON.stringify(d));
+        planner?.reload();
+        deepWork?.reload();
+      },
+      onChange() { refreshSources(); if (planner) render(); },
+    });
+    const back = cloud.configured ? await cloud.consumeRedirect() : { done: false };
+    if (back.error) acct.message = `Sign-in did not finish: ${back.error}`;
+    refreshSources();
+  }
   quickAdd = initQuickAdd($('add-form'), {
     config: state.config, today: clock().date, last: loadLast(), getNow: clock,
     onSubmit(entry, last) {
@@ -378,18 +537,21 @@ export async function init() {
     },
   });
   planner = initPlanner($('planning'), {
-    key: PLAN_KEY, store, getToday: () => clock().date, getConfig: () => state.config,
+    key: PLAN_KEY, store: syncedStore, getToday: () => clock().date, getConfig: () => state.config,
     getEntries: () => combine(state.committed, state.pending), onError: (m) => toast(m, 'error'),
     onChange: () => render(),
   });
-  initDeepWork($('deep-work'), {
-    key: DEEP_KEY, store,
-    onLog(mins) {
-      goQuickAdd();
-      const m = $('f-minutes');
-      m.value = String(mins);
-      m.dispatchEvent(new Event('input', { bubbles: true }));
-      toast(`Deep work ${mins} min filled in. Pick the category and press Add entry.`);
+  deepWork = initDeepWork($('deep-work'), {
+    key: DEEP_KEY, store: syncedStore, getConfig: () => state.config,
+    onLog(mins, target) {
+      const today = clock().date;
+      const f = { date: today, category: target.category, minutes: Math.min(mins, 1440), deep: true };
+      if (target.category === 'study') f.subject = target.detail; else f.activity = target.detail;
+      const entry = makeEntry(f, clock(), 'browser');
+      const errs = validateEntry(entry, { config: state.config, today });
+      if (errs.length) { toast(`Could not log deep work: ${errs[0].path} ${errs[0].message}`, 'error'); return; }
+      addPending(entry);
+      toast(`Logged ${fmtHM(entry.minutes)} deep work to ${deepWork.label(target)}.`);
     },
   });
   setupTabs();
@@ -397,6 +559,7 @@ export async function init() {
   // Stagger index per view (capped), so a tab's first card never waits behind the other tabs' cards.
   document.querySelectorAll('.view').forEach((v) => v.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 5)))));
   setupQuickAddAccess();
+  if (signedIn()) afterSignIn();
   if (document.readyState === 'complete') startCharts();
   else window.addEventListener('load', startCharts, { once: true });
 }
