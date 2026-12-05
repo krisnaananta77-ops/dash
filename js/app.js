@@ -293,8 +293,18 @@ function renderFirstRun(empty) {
   const logged = !empty || store.get(ONBOARD_KEY) === '1';
   const syncReady = testMode || !cloud?.configured || signedIn();
   if (logged && syncReady && !testMode) store.set(ONBOARD_KEY, '1');
-  card.hidden = logged && syncReady;
-  if (card.hidden) return;
+  const done = logged && syncReady;
+  if (done) {
+    // Finished while on screen (first sync just landed): fold the card away instead of a jump.
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!card.hidden && !card.classList.contains('leaving') && !reduce) {
+      card.classList.add('leaving');
+      card.addEventListener('animationend', () => { card.hidden = true; card.classList.remove('leaving'); }, { once: true });
+    } else if (!card.classList.contains('leaving')) card.hidden = true;
+    return;
+  }
+  card.classList.remove('leaving');
+  card.hidden = false;
   card.querySelectorAll('[data-step="log"]').forEach((li) => li.classList.toggle('done', logged));
   const syncStep = card.querySelector('[data-step="sync"]');
   syncStep.hidden = testMode || !cloud?.configured;

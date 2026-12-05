@@ -369,3 +369,137 @@ export function initQuickAdd(form, ctx) {
     setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
   };
 }
+
+// ---------------------------------------------------------------- custom dropdown
+
+const CHECK = 'M4.5 10.5 8.5 14.5 15.5 6';
+const svgIcon = (d, cls) => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 20 20');
+  s.setAttribute('aria-hidden', 'true');
+  if (cls) s.setAttribute('class', cls);
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d);
+  s.append(p);
+  return s;
+};
+
+/**
+ * Replaces a native <select> (kept hidden as the source of truth) with a styled listbox: a popover on wide screens,
+ * a bottom sheet on phones. Options come from the select's optgroups; an option's data-label is its short name.
+ * Picking an option sets select.value and fires "change". Returns {sync()} to repaint the button after the select changes.
+ */
+export function dropdown(select, { labelledBy } = {}) {
+  const uid = select.id;
+  const cat = el('span', { class: 'dd-cat' });
+  const val = el('span', { class: 'dd-val' });
+  const btn = el('button', {
+    type: 'button', class: 'dd-btn', id: `${uid}-btn`, 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
+    'aria-labelledby': `${labelledBy || ''} ${uid}-btn`.trim(),
+  }, el('span', { class: 'dd-text' }, cat, val), svgIcon('M5.5 8 10 12.5 14.5 8', 'dd-chev'));
+  select.hidden = true;
+  select.tabIndex = -1;
+  select.after(btn);
+
+  const sheet = el('div', { class: 'dd-layer', hidden: true });
+  const list = el('div', { class: 'dd-menu', role: 'listbox', id: `${uid}-list`, tabindex: '-1', 'aria-labelledby': labelledBy || '' });
+  sheet.append(el('div', { class: 'dd-scrim', onclick: () => close() }), list);
+  document.body.append(sheet);
+  let opts = [];
+  let active = -1;
+
+  const optLabel = (o) => o.dataset.label || o.textContent;
+  function sync() {
+    const o = select.selectedOptions[0];
+    cat.textContent = o ? o.parentElement.label || '' : '';
+    val.textContent = o ? optLabel(o) : 'Choose';
+  }
+  function build() {
+    clear(list);
+    opts = [];
+    for (const g of select.querySelectorAll('optgroup')) {
+      const gid = `${uid}-g${opts.length}`;
+      const grp = el('div', { class: 'dd-group', role: 'group', 'aria-labelledby': gid }, el('p', { class: 'dd-glabel', id: gid, text: g.label }));
+      for (const o of g.querySelectorAll('option')) {
+        const i = opts.length;
+        const row = el('div', {
+          class: 'dd-opt', role: 'option', id: `${uid}-o${i}`, 'aria-selected': String(o.selected),
+          onclick: () => pick(i), onpointermove: () => setActive(i, false),
+        }, el('span', { text: optLabel(o) }), svgIcon(CHECK, 'dd-check'));
+        opts.push({ o, row });
+        grp.append(row);
+      }
+      list.append(grp);
+    }
+  }
+  function setActive(i, scroll = true) {
+    if (!opts.length) return;
+    active = (i + opts.length) % opts.length;
+    opts.forEach((x, k) => x.row.classList.toggle('active', k === active));
+    list.setAttribute('aria-activedescendant', opts[active].row.id);
+    if (scroll) opts[active].row.scrollIntoView({ block: 'nearest' });
+  }
+  const isSheet = () => window.matchMedia('(max-width: 599px)').matches;
+  function place() {
+    if (isSheet()) { list.style.cssText = ''; return; }
+    const r = btn.getBoundingClientRect();
+    const w = Math.max(r.width, 280);
+    const left = Math.min(r.left, window.innerWidth - w - 12);
+    const below = window.innerHeight - r.bottom - 16;
+    const up = below < 260 && r.top > below;
+    list.style.cssText = `left:${Math.max(12, left)}px;width:${w}px;max-height:${Math.min(360, (up ? r.top : below) - 8)}px;` +
+      (up ? `bottom:${window.innerHeight - r.top + 8}px` : `top:${r.bottom + 8}px`);
+  }
+  function open() {
+    build();
+    sheet.hidden = false;
+    sheet.classList.toggle('sheet', isSheet());
+    place();
+    btn.setAttribute('aria-expanded', 'true');
+    setActive(Math.max(0, opts.findIndex((x) => x.o.selected)));
+    void list.offsetWidth; // commit the closed state so the open transition runs
+    sheet.classList.add('open');
+    list.focus({ preventScroll: true });
+    // Follow the button instead of closing: on Android the address bar sliding in or out fires scroll and resize.
+    window.addEventListener('resize', reflow);
+    document.addEventListener('scroll', onScroll, true);
+  }
+  function reflow() { sheet.classList.toggle('sheet', isSheet()); place(); }
+  function onScroll(ev) { if (!list.contains(ev.target)) place(); }
+  function close(refocus = true) {
+    if (sheet.hidden) return;
+    sheet.classList.remove('open');
+    sheet.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', reflow);
+    if (refocus) btn.focus({ preventScroll: true });
+  }
+  function pick(i) {
+    const { o } = opts[i];
+    if (select.value !== o.value) {
+      select.value = o.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    sync();
+    close();
+  }
+  btn.addEventListener('click', () => (sheet.hidden ? open() : close()));
+  btn.addEventListener('keydown', (ev) => {
+    if (['ArrowDown', 'ArrowUp'].includes(ev.key)) { ev.preventDefault(); open(); }
+  });
+  list.addEventListener('keydown', (ev) => {
+    const k = ev.key;
+    if (k === 'ArrowDown') setActive(active + 1);
+    else if (k === 'ArrowUp') setActive(active - 1);
+    else if (k === 'Home') setActive(0);
+    else if (k === 'End') setActive(opts.length - 1);
+    else if (k === 'Enter' || k === ' ') pick(active);
+    else if (k === 'Escape') close();
+    else if (k === 'Tab') { close(false); return; }
+    else return;
+    ev.preventDefault();
+  });
+  sync();
+  return { sync, close };
+}

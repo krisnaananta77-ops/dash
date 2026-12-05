@@ -636,3 +636,60 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
 .brand { display: inline-flex; align-items: center; gap: 10px; }
 .brand-mark { width: 30px; height: 30px; flex: none; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 4px 14px rgba(142, 202, 230, .14); }
 @media (max-width: 599px) { .brand-mark { width: 26px; height: 26px; border-radius: 7px; } }
+
+/* first-run card folds away once the first sync lands */
+@keyframes fold-away { to { opacity: 0; transform: translateY(-8px) scale(.98); margin-bottom: -16px; max-height: 0; padding-top: 0; padding-bottom: 0; } }
+.first-run.leaving { overflow: hidden; max-height: 600px; animation: fold-away .45s var(--ease-out, ease) forwards; }
+
+/* ----------------------------------------------------------------------
+   Custom dropdown (Deep Work "Counts toward"): popover on wide screens, bottom sheet on phones
+   ---------------------------------------------------------------------- */
+.dd-btn {
+  display: flex; align-items: center; gap: 12px; width: auto; min-width: min(260px, 100%); max-width: 100%; min-height: 48px; padding: 0 14px 0 16px;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 14px; background: rgba(10, 12, 16, .55); color: #fff; font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 6px 18px rgba(0, 0, 0, .25);
+}
+.dd-btn:hover { border-color: rgba(142, 202, 230, .4); }
+.dd-btn:focus-visible { outline: 2px solid var(--glacier); outline-offset: 2px; }
+.dd-btn[aria-expanded=true] { border-color: var(--glacier-edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 4px rgba(142, 202, 230, .12); }
+.dd-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.dd-cat { flex: none; font-size: .85rem; color: var(--glacier-ink); }
+.dd-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.dd-chev { width: 18px; height: 18px; flex: none; fill: none; stroke: rgba(255, 255, 255, .7); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.dd-btn[aria-expanded=true] .dd-chev { transform: rotate(180deg); stroke: var(--glacier); }
+
+.dd-layer { position: fixed; inset: 0; z-index: 50; }
+.dd-layer[hidden] { display: none; }
+.dd-scrim { position: absolute; inset: 0; }
+.dd-menu {
+  position: fixed; overflow-y: auto; overscroll-behavior: contain; padding: 6px; outline: none;
+  border: 1px solid rgba(142, 202, 230, .22); border-radius: 16px;
+  background: rgba(13, 16, 21, .97); color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 24px 60px rgba(0, 0, 0, .6), 0 0 0 1px rgba(0, 0, 0, .4);
+}
+.dd-menu { background: linear-gradient(180deg, #141920, #0e1116); scrollbar-width: thin; scrollbar-color: rgba(142, 202, 230, .35) transparent; }
+.dd-menu::-webkit-scrollbar { width: 8px; }
+.dd-menu::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 4px; background: rgba(142, 202, 230, .35) padding-box; }
+.dd-group + .dd-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.dd-glabel { margin: 0; padding: 8px 12px 4px; font-size: .8rem; font-weight: 600; color: var(--glacier-ink); }
+.dd-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; cursor: pointer; color: rgba(255, 255, 255, .86); }
+.dd-opt.active { background: rgba(142, 202, 230, .1); color: #fff; }
+.dd-opt[aria-selected=true] { color: var(--glacier-hi); font-weight: 600; }
+.dd-check { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--glacier); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.dd-opt[aria-selected=true] .dd-check { visibility: visible; }
+
+/* phones: bottom sheet with a dimmed backdrop */
+.dd-layer.sheet .dd-scrim { background: rgba(0, 0, 0, .5); }
+.dd-layer.sheet .dd-menu {
+  left: 0; right: 0; bottom: 0; max-height: 70vh; padding: 8px 10px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0; border-bottom: 0;
+}
+.dd-layer.sheet .dd-menu::before { content: ""; display: block; width: 40px; height: 4px; margin: 4px auto 8px; border-radius: 2px; background: rgba(255, 255, 255, .22); }
+.dd-layer.sheet .dd-opt { min-height: 50px; font-size: 1.02rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .dd-menu { transition: opacity .16s ease, transform .2s var(--ease-out, ease); }
+  .dd-layer:not(.open) .dd-menu { opacity: 0; transform: translateY(-4px); }
+  .dd-layer.sheet:not(.open) .dd-menu { transform: translateY(24px); }
+  .dd-layer.sheet .dd-scrim { transition: opacity .2s; }
+  .dd-layer.sheet:not(.open) .dd-scrim { opacity: 0; }
+}

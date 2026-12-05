@@ -1,6 +1,6 @@
 // Overview pieces: the day row, the glowing category cards, the deep work timer and the daily plan list.
 import { CATEGORIES, WEEKDAY_NAMES, weekdayIndex, dayNumber, jakartaNow } from './store.js';
-import { el, clear, CAT_LABEL, fmtHM } from './ui.js';
+import { el, clear, CAT_LABEL, fmtHM, dropdown } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -113,6 +113,8 @@ function hmsParts(secs) {
 }
 export const fmtHMS = (secs) => hmsParts(secs).map(([n, u]) => n + u).join(' ');
 
+/** "case-competition" -> "Case competition", "cv" -> "CV"; subject names are already proper case. */
+const shortLabel = (d) => (d === 'cv' ? 'CV' : d.charAt(0).toUpperCase() + d.slice(1).replace(/-/g, ' '));
 const fmtTarget = (t) => (t.category === 'study' ? `Study \u00b7 ${t.detail}` : `Career \u00b7 ${t.detail.replace(/-/g, ' ')}`);
 
 /**
@@ -130,6 +132,7 @@ export function initDeepWork(root, ctx) {
   const hint = root.querySelector('#dw-hint');
   let st = load();
   let tick = null;
+  let menu = null;
 
   function load() {
     try {
@@ -153,15 +156,17 @@ export function initDeepWork(root, ctx) {
   function buildPicker() {
     const opts = options();
     const groups = [['study', 'Study'], ['career', 'Career']].map(([c, label]) => el('optgroup', { label },
-      opts.filter((o) => o.category === c).map((o) => el('option', { value: valueOf(o), text: fmtTarget(o) }))));
+      opts.filter((o) => o.category === c).map((o) => el('option', { value: valueOf(o), text: fmtTarget(o), 'data-label': shortLabel(o.detail) }))));
     clear(pick).append(...groups);
     if (!st.target || !opts.some((o) => valueOf(o) === valueOf(st.target))) st.target = opts[0] || null;
     if (st.target) pick.value = valueOf(st.target);
+    menu?.sync();
   }
   pick.addEventListener('change', () => {
     const [category, ...rest] = pick.value.split(':');
     st.target = { category, detail: rest.join(':') };
     save();
+    menu?.sync();
     paint();
   });
 
@@ -206,6 +211,7 @@ export function initDeepWork(root, ctx) {
     ctx.onSave({ secs, minutes, target: st.target });
   });
   buildPicker();
+  menu = dropdown(pick, { labelledBy: 'l-dw-target' });
   run(st.since !== null);
   return {
     /** State changed on another device: pick it up without writing it back. */
