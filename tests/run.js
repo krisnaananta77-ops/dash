@@ -1049,7 +1049,7 @@ t('index.html pins Chart.js 4.4.1 and SheetJS 0.18.5 with SRI, and loads js/app.
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>'));
   assert.ok(html.includes('<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>'));
-  assert.ok(html.includes('<script type="module" src="js/app.js"></script>'));
+  assert.match(html, /<script type="module" src="js\/app\.js\?v=\d+"><\/script>/);
   for (const f of ['app', 'ui', 'charts', 'export']) assert.ok(existsSync(join(ROOT, 'js', `${f}.js`)), f);
 });
 t('store.js is pure: no Node APIs, no DOM', () => {
@@ -1106,6 +1106,15 @@ t('service worker: every precache path exists, data is network-first, no silent 
   assert.match(sw, /SKIP_WAITING/);
   const before = sw.split("addEventListener('message'")[0];
   assert.ok(!/skipWaiting\(\)/.test(before), 'skipWaiting only inside the message handler');
+});
+t('asset URLs carry the service-worker version, so a deploy never mixes new and old files', () => {
+  const v = readFileSync(join(ROOT, 'sw.js'), 'utf8').match(/const CACHE = 'dp-v(\d+)'/)[1];
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes(`href="css/style.css?v=${v}"`), 'css ?v matches sw.js');
+  assert.ok(html.includes(`src="js/app.js?v=${v}"`), 'app.js ?v matches sw.js');
+  const map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports;
+  for (const f of readdirSync(join(ROOT, 'js'))) assert.equal(map[`./js/${f}`], `./js/${f}?v=${v}`, `import map for js/${f}`);
+  assert.ok(html.indexOf('type="importmap"') < html.indexOf('type="module"'), 'import map before the module script');
 });
 t('index.html wires manifest, theme colours, icons, viewport-fit and the app registers the worker', () => {
   const h = readFileSync(join(ROOT, 'index.html'), 'utf8');
