@@ -13,15 +13,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=22","./js/app.js":"./js/app.js?v=22","./js/charts.js":"./js/charts.js?v=22","./js/cloud-config.js":"./js/cloud-config.js?v=22","./js/cloud.js":"./js/cloud.js?v=22","./js/export.js":"./js/export.js?v=22","./js/overview.js":"./js/overview.js?v=22","./js/planner.js":"./js/planner.js?v=22","./js/store.js":"./js/store.js?v=22","./js/ui.js":"./js/ui.js?v=22"}}</script>
-<script type="module" src="js/app.js?v=22"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=23","./js/app.js":"./js/app.js?v=23","./js/charts.js":"./js/charts.js?v=23","./js/cloud-config.js":"./js/cloud-config.js?v=23","./js/cloud.js":"./js/cloud.js?v=23","./js/export.js":"./js/export.js?v=23","./js/overview.js":"./js/overview.js?v=23","./js/planner.js":"./js/planner.js?v=23","./js/store.js":"./js/store.js?v=23","./js/ui.js":"./js/ui.js?v=23"}}</script>
+<script type="module" src="js/app.js?v=23"></script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
-<a class="skip" href="#quick-add">Skip to add time</a>
+<a class="skip" href="#deep-work">Skip to focus timer</a>
 
 <header class="top">
   <p class="brand"><img class="brand-mark" src="icons/favicon.svg" alt="" width="30" height="30">Dash</p>
@@ -33,9 +33,7 @@
       <button type="button" class="tab" data-view="log" aria-label="Input" title="Input"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>
       <button type="button" class="tab" data-view="goals" aria-label="Progress" title="Progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="m7.5 15 4-4.5 3 3L20 7"/></svg></button>
     </nav>
-    <a class="dock-add" id="fab" href="#quick-add" aria-label="Add time" title="Add time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
   </div>
-  <a class="badge" id="pending-badge" href="#account">Saved on this device</a>
 </header>
 
 <div id="banners" class="banners"></div>
@@ -50,7 +48,7 @@
       <div><p class="status-t" id="status-title">Keep it going!</p><p class="status-s" id="status-sub"></p></div>
     </div>
     <div class="hero-actions only-overview">
-      <a class="plus-link js-quickadd" href="#quick-add"><span class="plus" aria-hidden="true">+</span>Add time</a>
+      <a class="plus-link js-timer" href="#deep-work"><span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></span>Focus timer</a>
       <button type="button" class="btn steel js-goto" data-goto="planner">Plan my day</button>
     </div>
   </div>
@@ -69,11 +67,11 @@
       <h2 id="h-first">Start here</h2>
       <ol class="fr-steps">
         <li data-step="log"><b>Start the focus timer</b></li>
-        <li data-step="log"><b>Or add your time by hand</b></li>
+        <li data-step="log"><b>Stop it and save your time</b></li>
         <li data-step="sync"><b>Sign in to use it on phone and PC</b></li>
       </ol>
       <div class="btn-row">
-        <a class="btn steel js-quickadd" href="#quick-add">Add time</a>
+        <a class="btn steel js-timer" href="#deep-work">Start the timer</a>
         <a class="btn ghost" href="#account">Sign in</a>
       </div>
     </section>
@@ -125,56 +123,13 @@
   </div>
 
   <div class="view" data-view="log" hidden>
-    <div class="pair wide-left">
-      <section class="card area-add lg" id="quick-add" aria-labelledby="h-add" tabindex="-1">
-    <h2 id="h-add">Add time</h2>
-    <form id="add-form" novalidate autocomplete="off">
-      <div class="qa-timer" id="qa-timer" hidden>
-        <p class="qa-timer-t"></p>
-        <button type="button" class="link-btn qa-timer-x">Cancel</button>
-      </div>
-      <fieldset class="chips cat-chips">
-        <legend class="sr">Category</legend>
-      </fieldset>
-      <div class="field f-minutes">
-        <label for="f-minutes">Minutes</label>
-        <input id="f-minutes" name="minutes" type="text" inputmode="text" placeholder="60 or 1h30" aria-describedby="e-minutes">
-        <div class="presets" role="group" aria-label="Minute presets"></div>
-        <p class="err" id="e-minutes" aria-live="polite"></p>
-      </div>
-      <div class="field f-detail">
-        <label for="f-detail" id="l-detail">Subject</label>
-        <span class="slot-detail"></span>
-        <p class="err" id="e-detail" aria-live="polite"></p>
-      </div>
-      <div class="field f-extra">
-        <label for="f-extra" id="l-extra">Topic</label>
-        <span class="slot-extra"></span>
-        <p class="err" id="e-extra" aria-live="polite"></p>
-      </div>
-      <div class="field f-notes">
-        <label for="f-notes">Notes</label>
-        <input id="f-notes" name="notes" type="text" maxlength="280" aria-describedby="e-notes">
-        <p class="err" id="e-notes" aria-live="polite"></p>
-      </div>
-      <details class="more">
-        <summary>Change date</summary>
-        <div class="field">
-          <label for="f-date">Date</label>
-          <input id="f-date" name="date" type="date" aria-describedby="e-date">
-          <p class="err" id="e-date" aria-live="polite"></p>
-        </div>
-      </details>
-      <div class="submit-row">
-        <button type="submit" class="btn primary" id="add-btn">Save time</button>
-        <p class="err form-err" id="e-form" aria-live="polite"></p>
-      </div>
-    </form>
-  </section>
-      <div class="stack">
+    <div class="pair">
+      <div class="acc-wrap">
         <section class="card area-account" id="account" aria-labelledby="h-account" tabindex="-1">
           <h2 id="h-account">Sync</h2>
         </section>
+        <p class="badge sync-badge" id="pending-badge" aria-live="polite">Saved on this device</p>
+      </div>
         <section class="card area-data" id="data" aria-labelledby="h-data" tabindex="-1">
     <h2 id="h-data">Data</h2>
     <p class="data-local">Not synced yet: <strong id="data-pending">0</strong></p>
@@ -184,7 +139,6 @@
       <button type="button" class="btn" id="btn-csv">Export CSV</button>
     </div>
   </section>
-      </div>
     </div>
 
     <section class="card area-log lg" aria-labelledby="h-log">
@@ -238,6 +192,52 @@
   </div>
 </main>
 
+
+<dialog class="sheet" id="save-sheet" aria-labelledby="h-add">
+  <h2 id="h-add">Save focus time</h2>
+    <form id="add-form" novalidate autocomplete="off">
+      <div class="qa-timer" id="qa-timer" hidden>
+        <p class="qa-timer-t"></p>
+      </div>
+      <fieldset class="chips cat-chips">
+        <legend class="sr">Category</legend>
+      </fieldset>
+      <div class="field f-minutes">
+        <label for="f-minutes">Minutes</label>
+        <input id="f-minutes" name="minutes" type="text" readonly aria-describedby="e-minutes">
+        <div class="presets" role="group" aria-label="Minute presets"></div>
+        <p class="err" id="e-minutes" aria-live="polite"></p>
+      </div>
+      <div class="field f-detail">
+        <label for="f-detail" id="l-detail">Subject</label>
+        <span class="slot-detail"></span>
+        <p class="err" id="e-detail" aria-live="polite"></p>
+      </div>
+      <div class="field f-extra">
+        <label for="f-extra" id="l-extra">Topic</label>
+        <span class="slot-extra"></span>
+        <p class="err" id="e-extra" aria-live="polite"></p>
+      </div>
+      <div class="field f-notes">
+        <label for="f-notes">Notes</label>
+        <input id="f-notes" name="notes" type="text" maxlength="280" aria-describedby="e-notes">
+        <p class="err" id="e-notes" aria-live="polite"></p>
+      </div>
+      <details class="more">
+        <summary>Change date</summary>
+        <div class="field">
+          <label for="f-date">Date</label>
+          <input id="f-date" name="date" type="date" aria-describedby="e-date">
+          <p class="err" id="e-date" aria-live="polite"></p>
+        </div>
+      </details>
+      <div class="submit-row">
+        <button type="button" class="btn ghost" id="sheet-cancel">Not now</button>
+        <button type="submit" class="btn primary" id="add-btn">Save time</button>
+        <p class="err form-err" id="e-form" aria-live="polite"></p>
+      </div>
+    </form>
+</dialog>
 
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <noscript><p class="banner warn">This dashboard needs JavaScript.</p></noscript>

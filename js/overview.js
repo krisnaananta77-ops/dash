@@ -23,7 +23,7 @@ export function renderStatus(els, { done, total, minutes, isToday, day, streak, 
   const when = isToday ? 'today' : `on ${WEEKDAY_NAMES[weekdayIndex(day)]}`;
   // Goals are counted in the day row below, so this line only says how much time is in.
   els.title.textContent = t;
-  els.sub.textContent = minutes ? `${fmtHM(minutes)} done ${when}` : empty ? 'Start the focus timer or add time' : `Nothing added ${when}`;
+  els.sub.textContent = minutes ? `${fmtHM(minutes)} done ${when}` : empty ? 'Start the focus timer' : `Nothing added ${when}`;
 }
 
 // ---------------------------------------------------------------- glowing category cards

@@ -221,9 +221,9 @@ export function initQuickAdd(form, ctx) {
     strip.hidden = !linked;
     if (!linked) return;
     clear(strip.querySelector('.qa-timer-t')).append(
-      el('b', { text: linked.time }), ` from the Deep Work timer · ${linked.label}`);
+      el('b', { text: linked.time }), ` from the focus timer · ${linked.label}`);
   }
-  strip.querySelector('.qa-timer-x').addEventListener('click', () => {
+  strip.querySelector('.qa-timer-x')?.addEventListener('click', () => {
     linked = null;
     minutes.value = '';
     syncPresets();
@@ -410,7 +410,6 @@ export function initQuickAdd(form, ctx) {
     memo[category].extra = '';
     const x = getExtra();
     if (x && x.tagName === 'INPUT' && x.type === 'text') x.value = '';
-    minutes.focus();
   });
 
   form.addEventListener('keydown', (ev) => {

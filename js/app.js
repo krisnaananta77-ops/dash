@@ -460,13 +460,13 @@ function startCharts() {
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 }
 
-// ---------------------------------------------------------------- Android quick-add access (hash, floating button)
+// ---------------------------------------------------------------- tabs, focus-timer shortcut and the save popup
 
 // ---------------------------------------------------------------- top tabs (Overview, Planner, Projects, Goals)
 
 const VIEW_KEY = 'dp.view.v1';
 const VIEW_TITLES = { overview: 'Today', planner: 'Plan your week', log: 'Input your time', goals: 'Your progress' };
-const LOG_HASHES = ['#quick-add', '#data', '#account'];
+const LOG_HASHES = ['#data', '#account'];
 
 function showView(name) {
   if (!VIEW_TITLES[name]) name = 'overview';
@@ -486,7 +486,7 @@ function setupTabs() {
   // In-page links switch to the tab that holds their target first.
   const follow = () => {
     if (LOG_HASHES.includes(location.hash)) showView('log');
-    else if (location.hash === '#today') showView('overview');
+    else if (location.hash === '#today' || location.hash === '#deep-work') showView('overview');
   };
   window.addEventListener('hashchange', follow);
   document.addEventListener('click', (ev) => {
@@ -498,10 +498,10 @@ function setupTabs() {
     if (b.dataset.goto === 'planner') planner?.openDay(state.day || clock().date);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }));
-  document.querySelectorAll('.js-quickadd').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); }));
+  document.querySelectorAll('.js-timer').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); goTimer(); }));
   $('day-prev').addEventListener('click', () => { state.day = addDays(state.day || clock().date, -1); render(); });
   $('day-next').addEventListener('click', () => { state.day = addDays(state.day || clock().date, 1); render(); });
-  showView(LOG_HASHES.includes(location.hash) ? 'log' : location.hash === '#today' ? 'overview' : store.get(VIEW_KEY) || 'overview');
+  showView(LOG_HASHES.includes(location.hash) ? 'log' : ['#today', '#deep-work'].includes(location.hash) ? 'overview' : store.get(VIEW_KEY) || 'overview');
   // The browser tried to scroll to the hash while its tab was still hidden: do it now.
   if (['#data', '#account'].includes(location.hash)) requestAnimationFrame(() => scrollUnderHeader($(location.hash.slice(1))));
 }
@@ -516,17 +516,17 @@ function scrollUnderHeader(node) {
   window.scrollTo({ top: Math.max(0, y - header - 12), behavior: 'instant' });
 }
 
-function goQuickAdd() {
-  showView('log');
-  scrollUnderHeader($('quick-add'));
-  quickAdd?.focusMinutes();
+function goTimer() {
+  showView('overview');
+  scrollUnderHeader($('deep-work'));
 }
 
-function setupQuickAddAccess() {
-  const fab = $('fab');
-  if (location.hash === '#quick-add') goQuickAdd();
-  window.addEventListener('hashchange', () => { if (location.hash === '#quick-add') goQuickAdd(); });
-  fab.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); });
+/** The "Save focus time" popup: the only way time is added, filled in by the focus timer. */
+function setupSaveSheet() {
+  const sheet = $('save-sheet');
+  $('sheet-cancel').addEventListener('click', () => sheet.close());
+  // Tap on the dimmed backdrop (outside the panel) closes it, like a phone sheet.
+  sheet.addEventListener('click', (ev) => { if (ev.target === sheet) sheet.close(); });
 }
 
 // ---------------------------------------------------------------- service worker
@@ -603,6 +603,7 @@ export async function init() {
     addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
     hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
     onSubmit(entry, last, fromTimer) {
+      $('save-sheet').close();
       store.set(LAST_KEY, JSON.stringify(last));
       addPending(entry);
       if (fromTimer) deepWork?.done();
@@ -617,9 +618,10 @@ export async function init() {
   });
   deepWork = initDeepWork($('deep-work'), {
     key: DEEP_KEY, store: syncedStore, getConfig: () => state.config,
-    // "Save to Log" opens the Log tab with the session filled in; the user adds a topic or note and saves it there.
+    // "Save time" opens the save popup with the session filled in; the user adds a topic or note and saves it there.
     onSave({ secs, minutes, target }) {
-      goQuickAdd();
+      const sheet = $('save-sheet');
+      if (!sheet.open) sheet.showModal();
       quickAdd.fromTimer({ minutes: Math.min(minutes, 1440), time: fmtHMS(secs), label: deepWork.label(target), target });
     },
   });
@@ -628,7 +630,7 @@ export async function init() {
   render();
   // Stagger index per view (capped), so a tab's first card never waits behind the other tabs' cards.
   document.querySelectorAll('.view').forEach((v) => v.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 5)))));
-  setupQuickAddAccess();
+  setupSaveSheet();
   if (signedIn()) afterSignIn();
   if (document.readyState === 'complete') startCharts();
   else window.addEventListener('load', startCharts, { once: true });
