@@ -61,15 +61,15 @@
       </div>
     </div>
 
-    <section class="card first-run only-empty" aria-labelledby="h-first">
+    <section class="card first-run" id="first-run" aria-labelledby="h-first" hidden>
       <h2 id="h-first">Log your first session</h2>
       <ol class="fr-steps">
-        <li><b>Add an entry</b><span class="muted">Pick Study, Exercise or Career and the minutes. Takes ten seconds.</span></li>
-        <li><b>Or run the timer</b><span class="muted">Start Deep Work below, pick Study or Career, and log it when you stop.</span></li>
-        <li><b>Sign in to sync</b><span class="muted">Your phone and computer then show the same progress.</span></li>
+        <li data-step="log"><b>Time a session</b><span class="muted">Press play on Deep Work below. When you stop, tap Save to Log.</span></li>
+        <li data-step="log"><b>Or add it by hand</b><span class="muted">Already done? Open Log and enter the minutes for Study or Career.</span></li>
+        <li data-step="sync"><b>Sign in to sync</b><span class="muted">Your phone and computer then show the same progress.</span></li>
       </ol>
       <div class="btn-row">
-        <a class="btn steel js-quickadd" href="#quick-add">Add entry</a>
+        <a class="btn steel js-quickadd" href="#quick-add">Add by hand</a>
         <a class="btn ghost" href="#account">Set up sync</a>
       </div>
     </section>
@@ -79,15 +79,15 @@
         <h2 id="h-deep">Deep Work Time</h2>
         <button type="button" class="dw-toggle" id="dw-toggle" aria-label="Start deep work timer"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M7 5v10l8-5z"/><path class="i-pause" d="M7 5v10M13 5v10"/></svg></button>
         <label class="dw-for"><span class="sr">Counts toward</span><select id="dw-target"></select></label>
-        <p class="glow-num" id="dw-time">0m</p>
-        <p class="dw-today" id="dw-today"></p>
+        <p class="glow-num dw-time" id="dw-time" role="timer">0<span class="unit">h</span> 00<span class="unit">m</span> 00<span class="unit">s</span></p>
+        <p class="dw-hint" id="dw-hint" aria-live="polite"></p>
         <div class="dw-actions">
-          <button type="button" class="link-btn" id="dw-log">Log it</button>
+          <button type="button" class="btn dw-save" id="dw-log">Save to Log</button>
           <button type="button" class="link-btn" id="dw-reset">Reset</button>
         </div>
+        <p class="dw-today" id="dw-today"></p>
       </section>
       <section class="glow g-study c-study" aria-labelledby="h-g-study"><h2 id="h-g-study">Study</h2><div class="glow-foot" data-cat="study"></div></section>
-      <section class="glow g-exercise c-exercise" aria-labelledby="h-g-exercise"><h2 id="h-g-exercise">Exercise</h2><div class="glow-foot" data-cat="exercise"></div></section>
       <section class="glow g-career c-career" aria-labelledby="h-g-career"><h2 id="h-g-career">Career</h2><div class="glow-foot" data-cat="career"></div></section>
     </div>
 
@@ -124,7 +124,12 @@
     <div class="pair wide-left">
       <section class="card area-add" id="quick-add" aria-labelledby="h-add" tabindex="-1">
     <h2 id="h-add">Quick add</h2>
+    <p class="qa-alt" id="qa-alt">Timing it live? <button type="button" class="link-btn underline js-goto" data-goto="overview">Use the Deep Work timer</button></p>
     <form id="add-form" novalidate autocomplete="off">
+      <div class="qa-timer" id="qa-timer" hidden>
+        <p class="qa-timer-t"></p>
+        <button type="button" class="link-btn qa-timer-x">Cancel</button>
+      </div>
       <fieldset class="chips cat-chips">
         <legend class="sr">Category</legend>
       </fieldset>
@@ -184,10 +189,9 @@
     <div class="filters">
       <div class="fld fld-cat">
         <span class="fld-l" id="l-flt-cat">Category</span>
-        <div class="chips seg" id="flt-cat" role="radiogroup" aria-labelledby="l-flt-cat" style="--n:4;--i:0">
+        <div class="chips seg" id="flt-cat" role="radiogroup" aria-labelledby="l-flt-cat" style="--n:3;--i:0">
           <label class="chip"><input type="radio" name="flt-cat" value="" checked><span>All</span></label>
           <label class="chip"><input type="radio" name="flt-cat" value="study"><span>Study</span></label>
-          <label class="chip"><input type="radio" name="flt-cat" value="exercise"><span>Exercise</span></label>
           <label class="chip"><input type="radio" name="flt-cat" value="career"><span>Career</span></label>
           <span class="pill" aria-hidden="true"></span>
         </div>

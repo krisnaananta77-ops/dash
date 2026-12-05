@@ -1,6 +1,6 @@
 // Week chart (Chart.js, optional) and 12-week heatmap (plain DOM + CSS grid).
-import { CATEGORIES, WEEKDAY_NAMES } from './store.js';
-import { el, clear, CAT_LABEL } from './ui.js';
+import { WEEKDAY_NAMES } from './store.js';
+import { el, clear, CAT_LABEL, UI_CATS } from './ui.js';
 
 let chart = null;
 let lastCanvas = null;
@@ -9,10 +9,10 @@ let wrapRef = null;
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 function weekTable(report) {
-  const head = el('tr', {}, el('th', { scope: 'col', text: 'Day' }), ...CATEGORIES.map((c) => el('th', { scope: 'col', text: CAT_LABEL[c] })), el('th', { scope: 'col', text: 'Total' }));
+  const head = el('tr', {}, el('th', { scope: 'col', text: 'Day' }), ...UI_CATS.map((c) => el('th', { scope: 'col', text: CAT_LABEL[c] })), el('th', { scope: 'col', text: 'Total' }));
   const rows = report.days.map((d, i) => el('tr', {},
     el('th', { scope: 'row', text: WEEKDAY_NAMES[i] }),
-    ...CATEGORIES.map((c) => el('td', { text: String(d.totals[c]) })),
+    ...UI_CATS.map((c) => el('td', { text: String(d.totals[c]) })),
     el('td', { text: String(d.totals.total) })));
   return el('table', { class: 'week-table' }, el('caption', { class: 'sr', text: 'Minutes per day this week' }), el('thead', {}, head), el('tbody', {}, rows));
 }
@@ -45,11 +45,11 @@ export function renderWeekChart(canvas, report, dailyTarget) {
     return;
   }
   if (!canvas.isConnected) { clear(wrap).append(canvas); wrap.classList.remove('fallback'); }
-  const colors = Object.fromEntries(CATEGORIES.map((c) => [c, css(`--${c}`)]));
+  const colors = Object.fromEntries(UI_CATS.map((c) => [c, css(`--${c}`)]));
   const text = css('--muted');
   const grid = css('--border');
   const labels = report.days.map((d, i) => WEEKDAY_NAMES[i]);
-  const datasets = CATEGORIES.map((c) => ({
+  const datasets = UI_CATS.map((c) => ({
     type: 'bar', label: CAT_LABEL[c], data: report.days.map((d) => d.totals[c]),
     backgroundColor: glowFill(colors[c]), borderWidth: 0, borderRadius: 8, borderSkipped: false, stack: 'min',
   }));

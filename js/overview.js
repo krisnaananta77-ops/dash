@@ -105,18 +105,21 @@ function nowSecs() {
   return { date: n.date, secs: dayNumber(n.date) * 86400 + h * 3600 + m * 60 + s };
 }
 
-const fmtDuration = (secs) => {
-  const m = Math.floor(secs / 60);
-  const h = Math.floor(m / 60);
-  return h ? `${h}h ${m % 60}m` : `${m}m`;
-};
+/** Hours, minutes and seconds as nodes: 1h 05m 09s, units set smaller than the digits. */
+const pad = (n) => String(n).padStart(2, '0');
+function hmsParts(secs) {
+  const s = Math.max(0, Math.floor(secs));
+  return [[String(Math.floor(s / 3600)), 'h'], [pad(Math.floor(s / 60) % 60), 'm'], [pad(s % 60), 's']];
+}
+export const fmtHMS = (secs) => hmsParts(secs).map(([n, u]) => n + u).join(' ');
 
 const fmtTarget = (t) => (t.category === 'study' ? `Study \u00b7 ${t.detail}` : `Career \u00b7 ${t.detail.replace(/-/g, ' ')}`);
 
 /**
- * ctx = {key, store:{get,set}, getConfig(), onLog(minutes, target)}. Tracks focus time for the current Jakarta day.
- * The session counts toward Study (a subject) or Career (an activity), picked before or while the timer runs.
- * Returns {reload(), setTodayDeep(text)}.
+ * ctx = {key, store:{get,set}, getConfig(), onSave({secs, minutes, target})}. Tracks focus time for the current Jakarta day.
+ * The session counts toward Study (a subject) or Career (an activity). "Save to Log" pauses the timer and hands the
+ * session to the Log tab's form; the timer clears only once that entry is saved (done()).
+ * Returns {reload(), setTodayDeep(text), done(), label}.
  */
 export function initDeepWork(root, ctx) {
   const timeEl = root.querySelector('#dw-time');
@@ -124,6 +127,7 @@ export function initDeepWork(root, ctx) {
   const logBtn = root.querySelector('#dw-log');
   const resetBtn = root.querySelector('#dw-reset');
   const pick = root.querySelector('#dw-target');
+  const hint = root.querySelector('#dw-hint');
   let st = load();
   let tick = null;
 
@@ -169,14 +173,18 @@ export function initDeepWork(root, ctx) {
   function paint() {
     rollover();
     const e = elapsed();
-    timeEl.textContent = fmtDuration(e);
+    clear(timeEl).append(...hmsParts(e).flatMap(([n, u], i) => [i ? ' ' : '', n, el('span', { class: 'unit', text: u })]));
+    timeEl.setAttribute('aria-label', fmtHMS(e));
     const running = st.since !== null;
     root.classList.toggle('running', running);
     toggle.setAttribute('aria-label', running ? 'Pause deep work timer' : 'Start deep work timer');
     toggle.setAttribute('aria-pressed', String(running));
     logBtn.disabled = e < 60;
-    logBtn.textContent = st.target ? `Log to ${st.target.category === 'study' ? 'Study' : 'Career'}` : 'Log it';
     resetBtn.disabled = e === 0;
+    hint.textContent = running ? `Counting toward ${st.target ? fmtTarget(st.target) : 'nothing yet'}. Pause any time.`
+      : e === 0 ? 'Pick what it counts toward, then press play.'
+      : e < 60 ? 'Paused. Run at least a minute to save it.'
+      : 'Paused. Save it to your Log, or press play to continue.';
   }
 
   function run(on) {
@@ -191,12 +199,11 @@ export function initDeepWork(root, ctx) {
   toggle.addEventListener('click', () => run(st.since === null));
   resetBtn.addEventListener('click', () => { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); });
   logBtn.addEventListener('click', () => {
-    const mins = Math.round(elapsed() / 60);
-    if (mins < 1 || !st.target) return;
-    const target = st.target;
-    st = { date: nowSecs().date, secs: 0, since: null, target };
     run(false);
-    ctx.onLog(mins, target);
+    const secs = elapsed();
+    const minutes = Math.round(secs / 60);
+    if (minutes < 1 || !st.target) return;
+    ctx.onSave({ secs, minutes, target: st.target });
   });
   buildPicker();
   run(st.since !== null);
@@ -204,6 +211,8 @@ export function initDeepWork(root, ctx) {
     /** State changed on another device: pick it up without writing it back. */
     reload() { st = load(); buildPicker(); clearInterval(tick); tick = st.since !== null ? setInterval(paint, 1000) : null; paint(); },
     setTodayDeep(text) { root.querySelector('#dw-today').textContent = text; },
+    /** The session was saved as a Log entry: start the next one from zero, same target. */
+    done() { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); },
     label: fmtTarget,
   };
 }

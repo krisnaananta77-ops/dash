@@ -5,6 +5,8 @@ import {
 } from './store.js';
 
 export const CAT_LABEL = { study: 'Study', exercise: 'Exercise', career: 'Career' };
+/** Categories the dashboard offers. Exercise stays readable in old entries and the CLI, but is no longer offered or tracked here. */
+export const UI_CATS = CATEGORIES.filter((c) => c !== 'exercise');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function el(tag, props = {}, ...kids) {
@@ -29,7 +31,7 @@ const fmt = (n) => String(Number.isFinite(n) ? n : 0);
 
 export function renderStreaks(root, s) {
   clear(root);
-  for (const [key, label] of [['study', 'Study'], ['exercise', 'Exercise'], ['career', 'Career'], ['all', 'All three']]) {
+  for (const [key, label] of [['study', 'Study'], ['career', 'Career']]) {
     const v = s[key];
     root.append(el('li', { class: `streak c-${key}` },
       el('span', { class: 'streak-n', text: fmt(v.current) }),
@@ -162,7 +164,10 @@ export function initQuickAdd(form, ctx) {
   const dateEl = $('#f-date');
   const catHost = $('.cat-chips');
   const memo = { study: {}, exercise: {}, career: {} };
-  let category = CATEGORIES.includes(last.category) ? last.category : 'study';
+  const strip = $('#qa-timer');
+  const alt = document.getElementById('qa-alt');
+  let linked = null; // the Deep Work session this form is saving, if any
+  let category = UI_CATS.includes(last.category) ? last.category : 'study';
 
   dateEl.max = ctx.today;
   dateEl.value = ctx.today;
@@ -172,7 +177,7 @@ export function initQuickAdd(form, ctx) {
   memo.career.detail = last.activity;
 
   // category radios
-  for (const c of CATEGORIES) {
+  for (const c of UI_CATS) {
     catHost.append(el('label', { class: `chip c-${c}` },
       el('input', { type: 'radio', name: 'category', value: c, checked: c === category }),
       el('span', { text: CAT_LABEL[c] })));
@@ -180,12 +185,31 @@ export function initQuickAdd(form, ctx) {
   catHost.append(el('span', { class: 'pill', 'aria-hidden': 'true' }));
   const syncPill = () => { catHost.dataset.cat = category; };
   syncPill();
-  catHost.addEventListener('change', (ev) => {
-    if (ev.target.name !== 'category') return;
+  function setCategory(c) {
     saveMemo();
-    category = ev.target.value;
+    category = c;
+    for (const r of catHost.querySelectorAll('input')) r.checked = r.value === c;
     syncPill();
     buildCategory();
+  }
+  catHost.addEventListener('change', (ev) => {
+    if (ev.target.name === 'category') setCategory(ev.target.value);
+  });
+
+  // Deep Work hand-off: the timer fills this form; the entry is saved from here like any other.
+  function showLinked() {
+    strip.hidden = !linked;
+    alt.hidden = !!linked;
+    if (!linked) return;
+    clear(strip.querySelector('.qa-timer-t')).append(
+      el('b', { text: linked.time }), ` from the Deep Work timer · ${linked.label}`);
+  }
+  strip.querySelector('.qa-timer-x').addEventListener('click', () => {
+    linked = null;
+    minutes.value = '';
+    syncPresets();
+    showLinked();
+    minutes.focus();
   });
 
   // presets
@@ -277,6 +301,7 @@ export function initQuickAdd(form, ctx) {
       f.intensity = x;
     } else { f.activity = resolveAlias(d, config.careerActivities, 'id') || d; f.output = x; }
     f.notes = notes.value;
+    if (linked) f.deep = true;
     return { f, durError: dur.ok ? null : dur.error };
   }
 
@@ -308,7 +333,10 @@ export function initQuickAdd(form, ctx) {
     memo[category].detail = entry.subject || entry.type || entry.activity;
     const snapshot = { category, minutes: entry.minutes };
     snapshot.subject = memo.study.detail; snapshot.type = memo.exercise.detail; snapshot.activity = memo.career.detail;
-    ctx.onSubmit(entry, snapshot);
+    const fromTimer = !!linked;
+    linked = null;
+    showLinked();
+    ctx.onSubmit(entry, snapshot, fromTimer);
     minutes.value = '';
     notes.value = '';
     syncPresets();
@@ -326,6 +354,18 @@ export function initQuickAdd(form, ctx) {
   syncPresets();
   return {
     focusMinutes: () => minutes.focus({ preventScroll: true }),
+    /** session = {minutes, time, label, target:{category, detail}} from the Deep Work timer. */
+    fromTimer(session) {
+      clearErrors();
+      memo[session.target.category].detail = session.target.detail;
+      setCategory(session.target.category);
+      minutes.value = String(session.minutes);
+      dateEl.value = ctx.today;
+      syncPresets();
+      linked = session;
+      showLinked();
+      (getExtra() || notes).focus({ preventScroll: true });
+    },
     setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
   };
 }

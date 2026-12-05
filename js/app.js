@@ -1,7 +1,7 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
   DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks, activeStreak,
-  heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp, makeEntry,
+  heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
 } from './store.js';
 import {
   renderStreaks, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
@@ -11,7 +11,7 @@ import { renderAccount } from './account.js';
 import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
-import { renderDayline, renderStatus, renderCatCards, renderTimeline, initDeepWork } from './overview.js';
+import { renderDayline, renderStatus, renderCatCards, renderTimeline, initDeepWork, fmtHMS } from './overview.js';
 
 const PAGE = 50;
 const params = new URLSearchParams(location.search);
@@ -193,13 +193,13 @@ const tableEls = () => $('log-table');
 
 /** The day's goals: weekly-template items from config.plan plus Planner tasks. */
 function dayGoals(all, day, config) {
-  const items = planStatus(all, day, config).map((p) => ({
+  const items = planStatus(all, day, config).filter((p) => p.item.category !== 'exercise').map((p) => ({
     category: p.item.category,
     text: `${p.item.subject || CAT_LABEL_SHORT[p.item.category]} · ${p.item.minutes} min`,
     state: p.done ? 'done' : p.logged ? 'part' : 'todo',
     note: p.done ? 'Done' : p.logged ? `${Math.min(p.logged, p.item.minutes)}/${p.item.minutes} min` : 'To do',
   }));
-  for (const t of planner ? planner.tasksFor(day) : []) {
+  for (const t of planner ? planner.tasksFor(day).filter((x) => x.category !== 'exercise') : []) {
     items.push({ category: t.category, text: t.minutes ? `${t.text} · ${t.minutes} min` : t.text, state: t.done ? 'done' : 'todo', note: t.done ? 'Done' : 'Planned' });
   }
   return items;
@@ -219,6 +219,7 @@ export function render() {
   const removableIds = cloudOn ? new Set(all.filter((e) => !e.sample).map((e) => e.id)) : localIds;
   const empty = all.length === 0;
   document.body.classList.toggle('is-empty', empty);
+  renderFirstRun(empty);
 
   if (!state.day || state.day > today) state.day = today;
   const day = state.day;
@@ -251,7 +252,7 @@ export function render() {
     const todayMin = dayTotals(all, today).total;
     $('view-eyebrow').textContent = todayMin ? `${fmtHM(todayMin)} logged today` : 'Nothing logged today yet';
   }
-  const targetSum = config.targets.study + config.targets.exercise + config.targets.career;
+  const targetSum = config.targets.study + config.targets.career;
   renderHeatmap($('heatmap'), heatCells(all, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
   $('week-total').textContent = `Total: ${week.totals.total} min`;
@@ -281,6 +282,24 @@ export function render() {
     xl.disabled = !hasXlsx();
     xl.title = hasXlsx() ? '' : 'SheetJS failed to load';
   }
+}
+
+// ---------------------------------------------------------------- first-run card
+
+/** Steps tick off as they happen; the card leaves Overview for good once a session is logged and (if sync exists) synced. */
+const ONBOARD_KEY = 'dp.onboarded.v1';
+function renderFirstRun(empty) {
+  const card = $('first-run');
+  const logged = !empty || store.get(ONBOARD_KEY) === '1';
+  const syncReady = testMode || !cloud?.configured || signedIn();
+  if (logged && syncReady && !testMode) store.set(ONBOARD_KEY, '1');
+  card.hidden = logged && syncReady;
+  if (card.hidden) return;
+  card.querySelectorAll('[data-step="log"]').forEach((li) => li.classList.toggle('done', logged));
+  const syncStep = card.querySelector('[data-step="sync"]');
+  syncStep.hidden = testMode || !cloud?.configured;
+  syncStep.classList.toggle('done', signedIn());
+  $('h-first').textContent = logged ? 'One step left: sync this device' : 'Log your first session';
 }
 
 // ---------------------------------------------------------------- sync badge and account card
@@ -530,11 +549,12 @@ export async function init() {
   }
   quickAdd = initQuickAdd($('add-form'), {
     config: state.config, today: clock().date, last: loadLast(), getNow: clock,
-    onSubmit(entry, last) {
+    onSubmit(entry, last, fromTimer) {
       store.set(LAST_KEY, JSON.stringify(last));
       addPending(entry);
-      const what = entry.subject || entry.type || entry.activity;
-      toast(`Added ${entry.category} ${entry.minutes}m ${what} (pending: ${state.pending.length})`);
+      if (fromTimer) deepWork?.done();
+      const what = (entry.subject || entry.activity || '').replace(/-/g, ' ');
+      toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}${fromTimer ? ' (deep work). Timer reset.' : '.'}`);
     },
   });
   planner = initPlanner($('planning'), {
@@ -544,15 +564,10 @@ export async function init() {
   });
   deepWork = initDeepWork($('deep-work'), {
     key: DEEP_KEY, store: syncedStore, getConfig: () => state.config,
-    onLog(mins, target) {
-      const today = clock().date;
-      const f = { date: today, category: target.category, minutes: Math.min(mins, 1440), deep: true };
-      if (target.category === 'study') f.subject = target.detail; else f.activity = target.detail;
-      const entry = makeEntry(f, clock(), 'browser');
-      const errs = validateEntry(entry, { config: state.config, today });
-      if (errs.length) { toast(`Could not log deep work: ${errs[0].path} ${errs[0].message}`, 'error'); return; }
-      addPending(entry);
-      toast(`Logged ${fmtHM(entry.minutes)} deep work to ${deepWork.label(target)}.`);
+    // "Save to Log" opens the Log tab with the session filled in; the user adds a topic or note and saves it there.
+    onSave({ secs, minutes, target }) {
+      goQuickAdd();
+      quickAdd.fromTimer({ minutes: Math.min(minutes, 1440), time: fmtHMS(secs), label: deepWork.label(target), target });
     },
   });
   setupTabs();

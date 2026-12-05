@@ -1,7 +1,7 @@
 // Planning: weekly goals + targets, and daily task lists. Stored in this browser (localStorage) and, when
 // signed in, in the private user_state row (js/cloud.js); never in data/progress.json, so it stays out of the public repo.
-import { CATEGORIES, WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport } from './store.js';
-import { el, clear, CAT_LABEL, prettyDate } from './ui.js';
+import { WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport } from './store.js';
+import { el, clear, CAT_LABEL, prettyDate, UI_CATS } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDate = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
@@ -53,7 +53,7 @@ export function initPlanner(root, ctx) {
 
   function catSelect(id, value, onPick) {
     const s = el('select', { id, 'aria-label': 'Category', onchange: (ev) => onPick(ev.target.value) },
-      CATEGORIES.map((c) => el('option', { value: c, text: CAT_LABEL[c], selected: c === value })));
+      UI_CATS.map((c) => el('option', { value: c, text: CAT_LABEL[c], selected: c === value })));
     return s;
   }
 
@@ -125,7 +125,7 @@ export function initPlanner(root, ctx) {
       },
     },
       el('h3', { class: 'sub', text: 'Add a task' }),
-      segmented('pl-cat', CATEGORIES.map((c) => [c, CAT_LABEL[c]]), ui.draftCat, (v) => { ui.draftCat = v; }, 'Task category'),
+      segmented('pl-cat', UI_CATS.map((c) => [c, CAT_LABEL[c]]), ui.draftCat, (v) => { ui.draftCat = v; }, 'Task category'),
       el('div', { class: 'field' }, el('label', { for: 'pl-task', text: 'Task' }), text),
       el('div', { class: 'pl-row' },
         el('div', { class: 'field' }, el('label', { for: 'pl-mins', text: 'Minutes (optional)' }), mins),
@@ -154,7 +154,7 @@ export function initPlanner(root, ctx) {
       el('h3', { class: 'sub', text: 'Weekly targets (minutes)' }),
     );
     const bars = el('ul', { class: 'bars pl-targets' });
-    for (const c of CATEGORIES) {
+    for (const c of UI_CATS) {
       const target = wk.targets?.[c] ?? config.targets[c] * 7;
       const got = report.totals[c] || 0;
       const pct = target ? Math.min(100, Math.round((100 * got) / target)) : 0;
