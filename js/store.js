@@ -896,3 +896,104 @@ export function sortForTable(entries, key = 'date', dir = 'desc') {
     return -cmp(a.date, b.date) || -cmp(a.createdAt, b.createdAt);
   });
 }
+
+// ---------------------------------------------------------------- personal subjects and activities
+// Each person can add Study subjects and Career activities on top of data/config.json and hide any of them
+// from the pickers. Hidden terms stay valid, so past entries that use them keep showing and syncing.
+// terms = {subjects: [name], activities: [id], hidden: ['study:<name>' | 'career:<id>']}
+
+export const TERM_MAX = 40;
+const ACT_RE = /^[a-z0-9-]+$/;
+const cleanName = (s) => String(s).replace(/\s+/g, ' ').trim();
+export const termSlug = (s) => String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, TERM_MAX).replace(/-+$/, '');
+
+export function normalizeTerms(t) {
+  const pick = (arr, fix, ok) => {
+    const seen = new Set();
+    const out = [];
+    for (const x of Array.isArray(arr) ? arr : []) {
+      if (typeof x !== 'string') continue;
+      const v = fix(x);
+      if (!ok(v) || seen.has(v.toLowerCase())) continue;
+      seen.add(v.toLowerCase());
+      out.push(v);
+    }
+    return out.slice(0, 100);
+  };
+  const src = t && typeof t === 'object' ? t : {};
+  return {
+    subjects: pick(src.subjects, cleanName, (v) => v.length >= 1 && v.length <= TERM_MAX),
+    activities: pick(src.activities, termSlug, (v) => ACT_RE.test(v)),
+    hidden: pick(src.hidden, (x) => x, (v) => /^(study|career):.{1,40}$/.test(v)),
+  };
+}
+
+/** The shared config with this person's terms layered on. Every term gets hidden: true|false. */
+export function mergeTerms(config, terms) {
+  const t = normalizeTerms(terms);
+  const hidden = new Set(t.hidden);
+  const subjects = config.subjects.map((s) => ({ ...s }));
+  for (const name of t.subjects) {
+    if (!subjects.some((s) => s.name.toLowerCase() === name.toLowerCase())) subjects.push({ name, aliases: [], custom: true });
+  }
+  const careerActivities = config.careerActivities.map((a) => ({ ...a }));
+  for (const id of t.activities) if (!careerActivities.some((a) => a.id === id)) careerActivities.push({ id, aliases: [], custom: true });
+  for (const s of subjects) s.hidden = hidden.has(`study:${s.name}`);
+  for (const a of careerActivities) a.hidden = hidden.has(`career:${a.id}`);
+  return { ...config, subjects, careerActivities };
+}
+
+/** Terms to offer in a picker: the visible ones (all of them if every one is hidden). */
+export const shownTerms = (list) => { const v = list.filter((x) => !x.hidden); return v.length ? v : list; };
+
+/**
+ * Add a subject (study) or activity (career). Re-adding a hidden term shows it again.
+ * Returns {terms, value} or {error}.
+ */
+export function addTerm(terms, config, category, text) {
+  const t = normalizeTerms(terms);
+  if (category === 'study') {
+    const name = cleanName(text);
+    if (!name) return { error: 'Type a subject name.' };
+    if (name.length > TERM_MAX) return { error: `Keep it to ${TERM_MAX} characters.` };
+    const have = config.subjects.find((s) => s.name.toLowerCase() === name.toLowerCase());
+    const value = have ? have.name : name;
+    if (!have) t.subjects.push(name);
+    t.hidden = t.hidden.filter((h) => h !== `study:${value}`);
+    return { terms: t, value };
+  }
+  if (category === 'career') {
+    const id = termSlug(text);
+    if (!id) return { error: 'Type an activity name (letters or numbers).' };
+    const have = config.careerActivities.find((a) => a.id === id);
+    if (!have) t.activities.push(id);
+    t.hidden = t.hidden.filter((h) => h !== `career:${id}`);
+    return { terms: t, value: id };
+  }
+  return { error: 'Only Study and Career have a list.' };
+}
+
+/** Hide a term from the pickers. Refuses to hide the last visible one. Returns {terms} or {error}. */
+export function hideTerm(terms, config, category, value) {
+  const list = category === 'study' ? config.subjects : config.careerActivities;
+  const key = category === 'study' ? 'name' : 'id';
+  if (list.filter((x) => !x.hidden && x[key] !== value).length === 0) return { error: 'Keep at least one in the list.' };
+  const t = normalizeTerms(terms);
+  const h = `${category}:${value}`;
+  if (!t.hidden.includes(h)) t.hidden.push(h);
+  return { terms: t };
+}
+
+/** The config with this entry's own subject/activity accepted: synced entries can arrive before their term does. */
+export function configAccepting(config, e) {
+  if (!e || typeof e !== 'object') return config;
+  if (e.category === 'study' && typeof e.subject === 'string' && e.subject.trim() && e.subject.length <= TERM_MAX
+    && !config.subjects.some((s) => s.name === e.subject)) {
+    return { ...config, subjects: [...config.subjects, { name: e.subject, aliases: [] }] };
+  }
+  if (e.category === 'career' && typeof e.activity === 'string' && ACT_RE.test(e.activity) && e.activity.length <= TERM_MAX
+    && !config.careerActivities.some((a) => a.id === e.activity)) {
+    return { ...config, careerActivities: [...config.careerActivities, { id: e.activity, aliases: [] }] };
+  }
+  return config;
+}

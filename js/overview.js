@@ -1,5 +1,5 @@
 // Overview pieces: the day row, the glowing category cards, the deep work timer and the daily plan list.
-import { CATEGORIES, WEEKDAY_NAMES, weekdayIndex, dayNumber, jakartaNow } from './store.js';
+import { CATEGORIES, WEEKDAY_NAMES, weekdayIndex, dayNumber, jakartaNow, shownTerms } from './store.js';
 import { el, clear, CAT_LABEL, fmtHM, dropdown } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -148,8 +148,8 @@ export function initDeepWork(root, ctx) {
   function options() {
     const cfg = ctx.getConfig();
     return [
-      ...cfg.subjects.map((x) => ({ category: 'study', detail: x.name })),
-      ...cfg.careerActivities.map((x) => ({ category: 'career', detail: x.id })),
+      ...shownTerms(cfg.subjects).map((x) => ({ category: 'study', detail: x.name })),
+      ...shownTerms(cfg.careerActivities).map((x) => ({ category: 'career', detail: x.id })),
     ];
   }
   const valueOf = (t) => `${t.category}:${t.detail}`;
@@ -215,6 +215,7 @@ export function initDeepWork(root, ctx) {
   run(st.since !== null);
   return {
     /** State changed on another device: pick it up without writing it back. */
+    refreshTargets() { buildPicker(); },
     reload() { st = load(); buildPicker(); clearInterval(tick); tick = st.since !== null ? setInterval(paint, 1000) : null; paint(); },
     setTodayDeep(text) { root.querySelector('#dw-today').textContent = text; },
     /** The session was saved as a Log entry: start the next one from zero, same target. */

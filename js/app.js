@@ -2,6 +2,7 @@
 import {
   DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks, activeStreak,
   heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
+  mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
 } from './store.js';
 import {
   renderStreaks, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
@@ -28,6 +29,8 @@ export const PENDING_KEY = testMode ? 'dp.pending.test.v1' : 'dp.pending.v1';
 export const LAST_KEY = 'dp.last.v1';
 export const DEEP_KEY = testMode ? 'dp.deep.test.v1' : 'dp.deep.v1';
 export const PLAN_KEY = testMode ? 'dp.plan.test.v1' : 'dp.plan.v1';
+// Personal Study subjects / Career activities (store.js normalizeTerms). Synced inside the planner state.
+export const TERMS_KEY = testMode ? 'dp.terms.test.v1' : 'dp.terms.v1';
 
 const $ = (id) => document.getElementById(id);
 const clock = () => nowOverride || jakartaNow();
@@ -81,7 +84,7 @@ export function loadPending() {
     return [];
   }
   const ctx = { config: state.config, today: clock().date };
-  const good = obj.entries.filter((e) => validateEntry(e, ctx).length === 0);
+  const good = obj.entries.filter((e) => validateEntry(e, { ...ctx, config: configAccepting(ctx.config, e) }).length === 0);
   if (good.length !== obj.entries.length) {
     store.set(`dp.pending.corrupt.${stamp()}`, raw);
     toast(`${obj.entries.length - good.length} invalid pending entries were ignored (raw copy kept).`, 'error');
@@ -115,6 +118,27 @@ export function removePending(id) {
 
 function loadLast() {
   try { return JSON.parse(store.get(LAST_KEY) || '{}') || {}; } catch { return {}; }
+}
+
+// ---------------------------------------------------------------- personal subjects and activities
+
+let baseConfig = null; // data/config.json (or the defaults) before this person's terms are layered on
+const loadTerms = () => { try { return normalizeTerms(JSON.parse(store.get(TERMS_KEY) || 'null')); } catch { return normalizeTerms(null); } };
+function applyTerms() {
+  if (!baseConfig) baseConfig = state.config;
+  state.config = mergeTerms(baseConfig, loadTerms());
+}
+function termsChanged() {
+  applyTerms();
+  quickAdd?.refresh();
+  deepWork?.refreshTargets();
+  render();
+}
+function changeTerms(result) {
+  if (result.error) return result;
+  syncedStore.set(TERMS_KEY, JSON.stringify(result.terms));
+  termsChanged();
+  return result;
 }
 
 // ---------------------------------------------------------------- data loading
@@ -546,6 +570,7 @@ export async function init() {
   bindFilters();
   bindData();
   await loadData();
+  applyTerms();
   state.pending = loadPending();
   // Pending entries that now exist in committed data were synced: drop them.
   const ids = new Set(state.committed.map((e) => e.id));
@@ -553,11 +578,21 @@ export async function init() {
   if (!testMode) {
     cloud = createCloud({
       store,
-      validate: (e) => validateEntry(e, { config: state.config, today: clock().date }).length === 0,
-      getState: () => ({ planner: JSON.parse(store.get(PLAN_KEY) || 'null'), deep: JSON.parse(store.get(DEEP_KEY) || 'null') }),
+      validate: (e) => validateEntry(e, { config: configAccepting(state.config, e), today: clock().date }).length === 0,
+      // Personal terms ride inside the planner object, so no new column is needed in user_state.
+      getState: () => {
+        const p = JSON.parse(store.get(PLAN_KEY) || 'null') || { version: 1, days: {}, weeks: {} };
+        return { planner: { ...p, terms: loadTerms() }, deep: JSON.parse(store.get(DEEP_KEY) || 'null') };
+      },
       setState({ planner: p, deep: d }) {
-        if (p) store.set(PLAN_KEY, JSON.stringify(p));
+        if (p) {
+          const { terms, ...plan } = p;
+          store.set(PLAN_KEY, JSON.stringify(plan));
+          if (terms) store.set(TERMS_KEY, JSON.stringify(normalizeTerms(terms)));
+        }
         if (d) store.set(DEEP_KEY, JSON.stringify(d));
+        applyTerms();
+        quickAdd?.refresh();
         planner?.reload();
         deepWork?.reload();
       },
@@ -569,7 +604,9 @@ export async function init() {
     refreshSources();
   }
   quickAdd = initQuickAdd($('add-form'), {
-    config: state.config, today: clock().date, last: loadLast(), getNow: clock,
+    getConfig: () => state.config, today: clock().date, last: loadLast(), getNow: clock,
+    addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
+    hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
     onSubmit(entry, last, fromTimer) {
       store.set(LAST_KEY, JSON.stringify(last));
       addPending(entry);

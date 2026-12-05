@@ -1,7 +1,7 @@
 // DOM rendering and events. No business logic: numbers come from store.js, text goes in via textContent.
 import {
   CATEGORIES, INTENSITIES, WEEKDAY_NAMES, weekdayIndex,
-  parseDuration, validateEntry, makeEntry, resolveAlias,
+  parseDuration, validateEntry, makeEntry, resolveAlias, shownTerms,
 } from './store.js';
 
 export const CAT_LABEL = { study: 'Study', exercise: 'Exercise', career: 'Career' };
@@ -173,11 +173,11 @@ const PRESETS = [30, 45, 60, 90];
 const PATH_TO_FIELD = { minutes: 'minutes', subject: 'detail', type: 'detail', activity: 'detail', topic: 'extra', intensity: 'extra', output: 'extra', notes: 'notes', date: 'date' };
 
 /**
- * ctx = {config, today, last, getNow(), onSubmit(entry, lastValues)}
+ * ctx = {getConfig(), today, last, getNow(), onSubmit(entry, lastValues), addTerm(cat, text), hideTerm(cat, value)}
  * Returns {focusMinutes, setToday(date)}.
  */
 export function initQuickAdd(form, ctx) {
-  const { config } = ctx;
+  const cfg = () => ctx.getConfig();
   const last = ctx.last || {};
   const $ = (sel) => form.querySelector(sel);
   const minutes = $('#f-minutes');
@@ -269,18 +269,19 @@ export function initQuickAdd(form, ctx) {
     let detail;
     if (category === 'study') {
       lDetail.textContent = 'Subject';
-      detail = el('select', { id: 'f-detail', name: 'detail', 'aria-describedby': 'e-detail' }, config.subjects.map((s) => el('option', { value: s.name, text: s.name })));
+      detail = el('select', { id: 'f-detail', name: 'detail', 'aria-describedby': 'e-detail' }, shownTerms(cfg().subjects).map((s) => el('option', { value: s.name, text: s.name })));
     } else if (category === 'career') {
       lDetail.textContent = 'Activity';
-      detail = el('select', { id: 'f-detail', name: 'detail', 'aria-describedby': 'e-detail' }, config.careerActivities.map((a) => el('option', { value: a.id, text: niceName(a.id) })));
+      detail = el('select', { id: 'f-detail', name: 'detail', 'aria-describedby': 'e-detail' }, shownTerms(cfg().careerActivities).map((a) => el('option', { value: a.id, text: niceName(a.id) })));
     } else {
       lDetail.textContent = 'Type';
       detail = el('input', { id: 'f-detail', name: 'detail', type: 'text', list: 'dl-types', placeholder: 'gym, run, or your own', maxlength: '40', 'aria-describedby': 'e-detail' });
-      slotD.append(el('datalist', { id: 'dl-types' }, (config.exerciseTypes || []).map((t) => el('option', { value: t.name }))));
+      slotD.append(el('datalist', { id: 'dl-types' }, (cfg().exerciseTypes || []).map((t) => el('option', { value: t.name }))));
     }
     slotD.prepend(detail);
     if (m.detail !== undefined) detail.value = m.detail;
     if (detail.tagName === 'SELECT' && detail.selectedIndex < 0) detail.selectedIndex = 0;
+    if (category !== 'exercise') slotD.append(termTools());
 
     if (category === 'exercise') {
       lExtra.textContent = 'Intensity (optional)';
@@ -302,6 +303,53 @@ export function initQuickAdd(form, ctx) {
     for (const id of ['detail', 'extra']) showError(id, '');
   }
 
+  // Study subjects and Career activities are editable here: add your own, or take one off the list.
+  function termTools() {
+    const noun = category === 'study' ? 'subject' : 'activity';
+    const list = category === 'study' ? cfg().subjects : cfg().careerActivities;
+    const box = el('div', { class: 'term-tools' });
+    const back = () => { showError('detail', ''); showButtons(); getDetail()?.focus(); };
+    function showButtons() {
+      clear(box).append(
+        el('button', { type: 'button', class: 'link-btn term-new', onclick: showInput }, el('span', { class: 'term-plus', 'aria-hidden': 'true', text: '+' }), `New ${noun}`),
+        el('button', { type: 'button', class: 'link-btn term-del', text: 'Remove from list', disabled: shownTerms(list).length <= 1, onclick: remove }),
+      );
+    }
+    function showInput() {
+      const input = el('input', {
+        type: 'text', class: 'term-input', maxlength: '40', autocomplete: 'off', enterkeyhint: 'done',
+        placeholder: category === 'study' ? 'e.g. DCF' : 'e.g. financial modelling', 'aria-label': `New ${noun} name`,
+      });
+      const add = () => {
+        const r = ctx.addTerm(category, input.value);
+        if (r.error) { showError('detail', r.error); input.focus(); return; }
+        saveMemo();
+        memo[category].detail = r.value;
+        buildCategory();
+        getDetail().focus();
+        toast(`Added ${niceName(r.value)} to ${CAT_LABEL[category]}.`);
+      };
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); add(); } else if (ev.key === 'Escape') { ev.preventDefault(); back(); }
+      });
+      clear(box).append(input,
+        el('button', { type: 'button', class: 'btn term-ok', text: 'Add', onclick: add }),
+        el('button', { type: 'button', class: 'link-btn', text: 'Cancel', onclick: back }));
+      input.focus();
+    }
+    function remove() {
+      const value = getDetail().value;
+      const r = ctx.hideTerm(category, value);
+      if (r.error) { showError('detail', r.error); return; }
+      saveMemo();
+      memo[category].detail = undefined;
+      buildCategory();
+      toast(`Removed ${niceName(value)} from the list. Past entries keep it.`);
+    }
+    showButtons();
+    return box;
+  }
+
   function showError(field, msg) {
     const p = form.querySelector(`#e-${field}`);
     if (p) p.textContent = msg;
@@ -316,11 +364,11 @@ export function initQuickAdd(form, ctx) {
     f.minutes = dur.ok ? dur.value : NaN;
     const d = (getDetail()?.value || '').trim();
     const x = (getExtra()?.value || '').trim();
-    if (category === 'study') { f.subject = resolveAlias(d, config.subjects) || d; f.topic = x; }
+    if (category === 'study') { f.subject = resolveAlias(d, cfg().subjects) || d; f.topic = x; }
     else if (category === 'exercise') {
-      f.type = (resolveAlias(d, config.exerciseTypes) || d).toLowerCase();
+      f.type = (resolveAlias(d, cfg().exerciseTypes) || d).toLowerCase();
       f.intensity = x;
-    } else { f.activity = resolveAlias(d, config.careerActivities, 'id') || d; f.output = x; }
+    } else { f.activity = resolveAlias(d, cfg().careerActivities, 'id') || d; f.output = x; }
     f.notes = notes.value;
     if (linked) f.deep = true;
     return { f, durError: dur.ok ? null : dur.error };
@@ -333,7 +381,7 @@ export function initQuickAdd(form, ctx) {
     const errors = [];
     if (durError) errors.push({ path: 'minutes', message: durError, raw: true });
     const entry = makeEntry({ ...f, minutes: durError ? 1 : f.minutes }, ctx.getNow(), 'browser');
-    for (const e of validateEntry(entry, { config, today: ctx.today })) {
+    for (const e of validateEntry(entry, { config: cfg(), today: ctx.today })) {
       if (durError && e.path === 'minutes') continue;
       errors.push(e);
     }
@@ -388,6 +436,8 @@ export function initQuickAdd(form, ctx) {
       (getExtra() || notes).focus({ preventScroll: true });
     },
     setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
+    /** Rebuild the subject/activity list after the terms changed (here or on another device). */
+    refresh() { saveMemo(); buildCategory(); },
   };
 }
 

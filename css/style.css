@@ -720,3 +720,19 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
   }
   .lg:hover::before { opacity: 1; }
 }
+
+/* Overview opens on the status and actions; the date title stays for screen readers only */
+body[data-active=overview] .hero-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body[data-active=overview] .hero-status { padding-left: 0; border-left: 0; }
+
+/* Quick add: add your own Study subject / Career activity, or take one off the list */
+.slot-detail { display: block; }
+.term-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; }
+.term-tools .link-btn { min-height: 40px; font-size: .92rem; color: var(--muted); }
+.term-tools .link-btn:hover:not(:disabled) { color: var(--text); }
+.term-new { display: inline-flex; align-items: center; gap: 6px; }
+.term-plus { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--glass-edge); background: var(--tile); font-size: .95rem; line-height: 1; color: var(--glacier); }
+.term-tools .term-del { margin-left: auto; }
+.term-input { flex: 1 1 160px; min-width: 0; margin-top: 6px; }
+.term-ok { min-height: 44px; margin-top: 6px; }
+.term-tools:has(.term-input) .link-btn { margin-top: 6px; }

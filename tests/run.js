@@ -1144,6 +1144,42 @@ t('css: reduced motion block disables transitions, animations and blobs; fallbac
 
 let passed = 0;
 const failures = [];
+// ---------------------------------------------------------------- personal subjects and activities
+t('terms: add a subject, it validates, re-adding a hidden one shows it again', () => {
+  const base = S.DEFAULT_CONFIG;
+  const r = S.addTerm(null, base, 'study', '  DCF  ');
+  assert.equal(r.value, 'DCF');
+  const cfg = S.mergeTerms(base, r.terms);
+  assert.ok(cfg.subjects.some((s) => s.name === 'DCF' && s.custom && !s.hidden));
+  const e = S.makeEntry({ category: 'study', subject: 'DCF', minutes: 30, date: '2026-12-05' }, S.parseNowOverride(NOW), 'browser');
+  assert.deepEqual(S.validateEntry(e, { config: cfg, today: '2026-12-05' }), []);
+  assert.equal(S.addTerm(r.terms, cfg, 'study', 'dcf').value, 'DCF', 'case-insensitive duplicate maps to the existing name');
+  const h = S.hideTerm(r.terms, cfg, 'study', 'DCF');
+  const hidden = S.mergeTerms(base, h.terms);
+  assert.ok(!S.shownTerms(hidden.subjects).some((s) => s.name === 'DCF'), 'hidden from pickers');
+  assert.deepEqual(S.validateEntry(e, { config: hidden, today: '2026-12-05' }), [], 'still valid once hidden');
+  const back = S.addTerm(h.terms, hidden, 'study', 'DCF');
+  assert.ok(!S.mergeTerms(base, back.terms).subjects.find((s) => s.name === 'DCF').hidden);
+});
+t('terms: career activities become slugs; empty or last-visible removals are refused', () => {
+  const base = S.DEFAULT_CONFIG;
+  const r = S.addTerm(null, base, 'career', 'Financial Modelling!');
+  assert.equal(r.value, 'financial-modelling');
+  assert.ok(S.addTerm(null, base, 'career', '  !! ').error);
+  assert.ok(S.addTerm(null, base, 'study', '   ').error);
+  assert.ok(S.addTerm(null, base, 'study', 'x'.repeat(41)).error);
+  const one = { ...base, subjects: [{ name: 'Only', aliases: [] }] };
+  assert.ok(S.hideTerm(null, S.mergeTerms(one, null), 'study', 'Only').error);
+});
+t('terms: normalizeTerms drops junk; configAccepting lets a synced entry through before its term arrives', () => {
+  assert.deepEqual(S.normalizeTerms({ subjects: ['A', 'a', 7, ''], activities: ['Bad Id', 'ok-1'], hidden: ['nope', 'study:A'] }),
+    { subjects: ['A'], activities: ['bad-id', 'ok-1'], hidden: ['study:A'] });
+  assert.deepEqual(S.normalizeTerms('x'), { subjects: [], activities: [], hidden: [] });
+  const e = S.makeEntry({ category: 'study', subject: 'Valuation', minutes: 20, date: '2026-12-05' }, S.parseNowOverride(NOW), 'browser');
+  assert.ok(S.validateEntry(e, { config: S.DEFAULT_CONFIG, today: '2026-12-05' }).length > 0);
+  assert.deepEqual(S.validateEntry(e, { config: S.configAccepting(S.DEFAULT_CONFIG, e), today: '2026-12-05' }), []);
+});
+
 for (const { name, fn } of tests) {
   try { await fn(); passed++; console.log(`ok   ${name}`); } catch (e) {
     failures.push(name);
