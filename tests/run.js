@@ -1079,8 +1079,8 @@ t('package.json, .gitattributes, .gitignore are as specified', () => {
 
 t('manifest has the required fields, icons exist and shortcuts point at hashes', () => {
   const m = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  assert.equal(m.name, 'Daily Progress');
-  assert.equal(m.short_name, 'Progress');
+  assert.equal(m.name, 'Dash');
+  assert.equal(m.short_name, 'Dash');
   assert.equal(m.start_url, './');
   assert.equal(m.scope, './');
   assert.equal(m.display, 'standalone');

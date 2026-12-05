@@ -1,6 +1,6 @@
 {
-  "name": "Daily Progress",
-  "short_name": "Progress",
+  "name": "Dash",
+  "short_name": "Dash",
   "description": "Log study and career time, with a deep work timer.",
   "start_url": "./",
   "scope": "./",
