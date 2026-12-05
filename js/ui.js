@@ -27,11 +27,14 @@ const fmt = (n) => String(Number.isFinite(n) ? n : 0);
 
 // ---------------------------------------------------------------- today
 
+const prevWidth = {};
+
 /** report = {totals, targets:{study,exercise,career}, plan:[{item,logged,done}]} */
 export function renderToday(root, report) {
   const { totals, targets, plan } = report;
   root.total.textContent = fmt(totals.total);
   clear(root.bars);
+  const fills = [];
   for (const c of CATEGORIES) {
     const done = totals[c] || 0;
     const target = targets[c] || 1;
@@ -42,10 +45,15 @@ export function renderToday(root, report) {
         class: 'bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} progress`,
         'aria-valuemin': '0', 'aria-valuemax': String(target), 'aria-valuenow': String(Math.min(done, target)),
         'aria-valuetext': `${done} of ${target} minutes`,
-      }, el('span', { class: 'fill', style: `width:${Math.min(100, pct)}%` })),
+      }, el('span', { class: 'fill', style: `width:${prevWidth[c] ?? 0}%` })),
       el('span', { class: 'bar-num' }, el('b', { text: fmt(done) }), `/${target}`, el('span', { class: 'pct', text: ` ${pct >= 100 ? '✓' : pct + '%'}` })),
     ));
+    fills.push([c, Math.min(100, pct)]);
   }
+  // Bars are rebuilt on every render, so start them at the previous width, force a reflow, then set the new one: the CSS transition animates the change.
+  const nodes = root.bars.querySelectorAll('.fill');
+  void root.bars.offsetWidth;
+  fills.forEach(([c, w], i) => { nodes[i].style.width = `${w}%`; prevWidth[c] = w; });
   clear(root.plan);
   if (!plan.length) root.plan.append(el('li', { class: 'muted', text: 'Nothing planned today.' }));
   for (const p of plan) {
@@ -140,7 +148,7 @@ export function renderTable(root, entries, pendingIds, onRemove, emptyText, sort
         onclick: () => onRemove(e.id),
       }));
     }
-    rows.append(el('tr', { class: `row c-${e.category}` },
+    rows.append(el('tr', { class: `row c-${e.category}`, style: `view-transition-name:r${String(e.id).replace(/[^a-zA-Z0-9_-]/g, '')}` },
       el('td', { class: 'c-date', 'data-label': 'Date', text: e.date }),
       el('td', { class: 'c-cat', 'data-label': 'Category' }, el('span', { class: `tag cat-tag c-${e.category}`, text: CAT_LABEL[e.category] })),
       el('td', { class: 'c-min num', 'data-label': 'Minutes' }, el('b', { text: String(e.minutes) }), el('span', { class: 'muted', text: ' min' })),
@@ -195,10 +203,14 @@ export function initQuickAdd(form, ctx) {
       el('input', { type: 'radio', name: 'category', value: c, checked: c === category }),
       el('span', { text: CAT_LABEL[c] })));
   }
+  catHost.append(el('span', { class: 'pill', 'aria-hidden': 'true' }));
+  const syncPill = () => { catHost.dataset.cat = category; };
+  syncPill();
   catHost.addEventListener('change', (ev) => {
     if (ev.target.name !== 'category') return;
     saveMemo();
     category = ev.target.value;
+    syncPill();
     buildCategory();
   });
 

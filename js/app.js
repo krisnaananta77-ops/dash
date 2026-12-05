@@ -34,6 +34,7 @@ export const state = {
 const chartCanvas = document.getElementById('week-chart');
 let chartsReady = false;
 let quickAdd = null;
+let servedOffline = false;
 
 // ---------------------------------------------------------------- storage
 
@@ -66,8 +67,14 @@ export function savePending(entries) {
   state.pending = entries;
   if (!store.set(PENDING_KEY, JSON.stringify({ version: 1, entries }))) toast('Could not save pending entries in this browser.', 'error');
 }
-export function addPending(entry) { savePending([...state.pending, entry]); render(); }
-export function removePending(id) { savePending(state.pending.filter((e) => e.id !== id)); render(); }
+// View Transitions animate the new row and the total; plain render when unsupported or when motion is reduced.
+export function renderAnimated() {
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof document.startViewTransition === 'function' && !reduce) document.startViewTransition(() => render());
+  else render();
+}
+export function addPending(entry) { savePending([...state.pending, entry]); renderAnimated(); }
+export function removePending(id) { savePending(state.pending.filter((e) => e.id !== id)); renderAnimated(); }
 
 function loadLast() {
   try { return JSON.parse(store.get(LAST_KEY) || '{}') || {}; } catch { return {}; }
@@ -78,6 +85,7 @@ function loadLast() {
 async function fetchJson(path) {
   const res = await fetch(path, { cache: 'no-store' });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  if (res.headers.get('x-dp-offline')) servedOffline = true; // the service worker answered from its cache
   return res.json();
 }
 
@@ -108,6 +116,7 @@ async function loadData() {
     state.committed = [];
     banner(banners, 'data', `Could not load ${path} (${e.message}). Quick-add still works; entries stay pending in this browser.`, 'error');
   }
+  if (servedOffline) banner(banners, 'offline', 'Offline \u2014 showing last synced data', 'warn');
   if (testMode) {
     const src = dataPath || 'data/progress.json';
     banner(banners, 'mode', `Sample/test mode: data from ${src}${nowOverride ? `, clock ${nowOverride.iso}` : ''}. Pending entries are kept separately (${PENDING_KEY}).`, 'test');
@@ -215,7 +224,56 @@ function startCharts() {
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 }
 
+// ---------------------------------------------------------------- Android quick-add access (hash, floating button)
+
+function goQuickAdd() {
+  $('quick-add').scrollIntoView({ block: 'start' });
+  quickAdd?.focusMinutes();
+}
+
+function setupQuickAddAccess() {
+  const fab = $('fab');
+  if (location.hash === '#quick-add') goQuickAdd();
+  window.addEventListener('hashchange', () => { if (location.hash === '#quick-add') goQuickAdd(); });
+  fab.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => fab.classList.toggle('away', entry.isIntersecting), { threshold: 0.15 }).observe($('quick-add'));
+  }
+}
+
+// ---------------------------------------------------------------- service worker
+
+function showUpdateToast(worker) {
+  if ($('toasts').querySelector('.update')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'toast update';
+  b.textContent = 'Update ready \u2014 tap to reload';
+  b.addEventListener('click', () => {
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  });
+  $('toasts').append(b);
+}
+
+async function registerServiceWorker() {
+  const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  if (!('serviceWorker' in navigator) || !secure) return;
+  try {
+    const reg = await navigator.serviceWorker.register('./sw.js');
+    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) showUpdateToast(reg.waiting); };
+    offer();
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
+    });
+  } catch (e) {
+    console.warn('Service worker not registered:', e.message);
+  }
+}
+
 export async function init() {
+  registerServiceWorker();
   bindFilters();
   bindData();
   await loadData();
@@ -233,6 +291,8 @@ export async function init() {
     },
   });
   render();
+  document.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(i)));
+  setupQuickAddAccess();
   if (document.readyState === 'complete') startCharts();
   else window.addEventListener('load', startCharts, { once: true });
 }

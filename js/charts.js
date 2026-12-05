@@ -79,6 +79,7 @@ function legendRanges(sum) {
 
 /** cells = heatCells(...) (col-major, 7 rows). */
 export function renderHeatmap(root, cells, targetSum) {
+  const keepScroll = root.querySelector('.heat')?.scrollLeft;
   clear(root);
   const grid = el('div', { class: 'heat-grid', role: 'grid', 'aria-label': 'Minutes per day, last 12 weeks. Arrow keys move between days.' });
   const detail = el('p', { class: 'heat-detail muted', 'aria-live': 'polite', text: 'Select a day to see its total.' });
@@ -109,5 +110,8 @@ export function renderHeatmap(root, cells, targetSum) {
   });
   const rowLabels = el('div', { class: 'heat-rows', 'aria-hidden': 'true' }, WEEKDAY_NAMES.map((n, i) => el('span', { text: i % 2 === 0 ? n : '' })));
   const legend = el('ul', { class: 'heat-legend' }, legendRanges(targetSum).map(([range, lvl]) => el('li', {}, el('span', { class: `swatch l${lvl}` }), ` ${range} min`)));
-  root.append(el('div', { class: 'heat' }, rowLabels, grid), detail, legend);
+  const heat = el('div', { class: 'heat' }, rowLabels, grid);
+  root.append(heat, detail, legend);
+  // On phones the grid scrolls inside the card: open at the newest weeks (right edge) and keep the position on re-render.
+  heat.scrollLeft = keepScroll ?? heat.scrollWidth;
 }

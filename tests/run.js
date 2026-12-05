@@ -1058,6 +1058,62 @@ t('package.json, .gitattributes, .gitignore are as specified', () => {
   assert.ok(ig.includes('exports/') && ig.includes('.cache/'));
 });
 
+// ================================================================ PWA and glass layer
+
+t('manifest has the required fields, icons exist and shortcuts point at hashes', () => {
+  const m = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(m.name, 'Daily Progress');
+  assert.equal(m.short_name, 'Progress');
+  assert.equal(m.start_url, './');
+  assert.equal(m.scope, './');
+  assert.equal(m.display, 'standalone');
+  assert.equal(m.orientation, 'portrait');
+  assert.match(m.background_color, /^#[0-9a-f]{6}$/i);
+  assert.match(m.theme_color, /^#[0-9a-f]{6}$/i);
+  const has = (size, purpose) => m.icons.some((i) => i.sizes === size && i.purpose === purpose && i.type === 'image/png');
+  assert.ok(has('192x192', 'any') && has('512x512', 'any') && has('512x512', 'maskable'));
+  for (const i of m.icons) assert.ok(existsSync(join(ROOT, i.src)), i.src);
+  assert.deepEqual(m.shortcuts.map((x) => [x.name, x.url]), [['Quick add', './#quick-add'], ['Today', './#today']]);
+  for (const v of [m.start_url, m.scope, ...m.icons.map((i) => i.src), ...m.shortcuts.map((x) => x.url)]) assert.ok(!v.startsWith('/') && !/^https?:/.test(v), `relative: ${v}`);
+});
+t('service worker: every precache path exists, data is network-first, no silent skipWaiting', () => {
+  const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+  const list = sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
+  const paths = [...list.matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  assert.ok(paths.length >= 12);
+  for (const p of paths) assert.ok(p === './' ? existsSync(join(ROOT, 'index.html')) : existsSync(join(ROOT, p)), `missing precache path ${p}`);
+  for (const f of readdirSync(join(ROOT, 'js'))) assert.ok(paths.includes(`js/${f}`), `js/${f} not precached`);
+  assert.match(sw, /const CACHE = 'dp-v\d+'/);
+  assert.match(sw, /data\/.*\.json/);
+  assert.match(sw, /networkFirst\(request, keyFor\(url\), \{ flagOffline: true \}\)/);
+  assert.match(sw, /SKIP_WAITING/);
+  const before = sw.split("addEventListener('message'")[0];
+  assert.ok(!/skipWaiting\(\)/.test(before), 'skipWaiting only inside the message handler');
+});
+t('index.html wires manifest, theme colours, icons, viewport-fit and the app registers the worker', () => {
+  const h = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  assert.ok(h.includes('rel="manifest" href="manifest.webmanifest"'));
+  assert.ok(h.includes('viewport-fit=cover'));
+  assert.match(h, /name="theme-color"[^>]*media="\(prefers-color-scheme: light\)"/);
+  assert.match(h, /name="theme-color"[^>]*media="\(prefers-color-scheme: dark\)"/);
+  assert.ok(h.includes('href="icons/apple-touch-icon.png"') && h.includes('href="icons/favicon.svg"'));
+  assert.ok(!/(?:href|src)="\//.test(h), 'no root-absolute URLs');
+  assert.ok(readFileSync(join(ROOT, 'js', 'app.js'), 'utf8').includes("navigator.serviceWorker.register('./sw.js')"));
+});
+t('css: reduced motion block disables transitions, animations and blobs; fallback and safe areas exist', () => {
+  const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
+  const i = css.indexOf('@media (prefers-reduced-motion: reduce)');
+  assert.ok(i > 0, 'reduce block');
+  const block = css.slice(i);
+  assert.match(block, /transition:\s*none\s*!important/);
+  assert.match(block, /animation:\s*none\s*!important/);
+  assert.match(block, /\.bg\s*\{\s*display:\s*none/);
+  assert.ok(css.includes('@supports not'));
+  assert.ok(css.includes('-webkit-backdrop-filter: blur(20px) saturate(160%)'));
+  assert.ok(css.includes('env(safe-area-inset-bottom)'));
+  assert.equal((css.match(/backdrop-filter:/g) || []).length <= 12 * 2, true);
+});
+
 // ================================================================ run
 
 let passed = 0;
