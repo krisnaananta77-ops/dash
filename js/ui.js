@@ -74,6 +74,27 @@ export function renderPendingBar(root, { badge, local, showLocal }, exportable) 
   }
 }
 
+// ---------------------------------------------------------------- liquid glass hover
+
+/** Sheen on .lg cards follows the pointer. Mouse/trackpad only; one listener, one write per frame. */
+export function initGlassHover() {
+  if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+  let raf = 0; let card = null; let x = 0; let y = 0;
+  document.addEventListener('pointermove', (e) => {
+    card = e.target.closest?.('.lg');
+    if (!card) return;
+    x = e.clientX; y = e.clientY;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${Math.round(x - r.left)}px`);
+      card.style.setProperty('--my', `${Math.round(y - r.top)}px`);
+    });
+  }, { passive: true });
+}
+
 // ---------------------------------------------------------------- toast and banners
 
 export function toast(msg, kind = 'ok') {

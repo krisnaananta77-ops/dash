@@ -5,6 +5,7 @@ import {
 } from './store.js';
 import {
   renderStreaks, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM,
+  initGlassHover,
 } from './ui.js';
 import { createCloud } from './cloud.js';
 import { renderAccount } from './account.js';
@@ -591,6 +592,7 @@ export async function init() {
     },
   });
   setupTabs();
+  initGlassHover();
   render();
   // Stagger index per view (capped), so a tab's first card never waits behind the other tabs' cards.
   document.querySelectorAll('.view').forEach((v) => v.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 5)))));
