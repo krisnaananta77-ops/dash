@@ -182,7 +182,7 @@ export function initDeepWork(root, ctx) {
     logBtn.disabled = e < 60;
     resetBtn.disabled = e === 0;
     hint.textContent = running ? `Counting toward ${st.target ? fmtTarget(st.target) : 'nothing yet'}. Pause any time.`
-      : e === 0 ? 'Pick what it counts toward, then press play.'
+      : e === 0 ? 'Press play to start. Stop, then save it to your Log.'
       : e < 60 ? 'Paused. Run at least a minute to save it.'
       : 'Paused. Save it to your Log, or press play to continue.';
   }
