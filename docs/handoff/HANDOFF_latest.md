@@ -1,44 +1,37 @@
-# HANDOFF: Daily Progress Dashboard, 2026-12-05
+# HANDOFF: Daily Progress UI audit, 2026-12-05
 
 ## Objective
-Krisna's free daily-progress dashboard (study, exercise, career prep). It runs on GitHub Pages, with `data/progress.json` as the single source of truth and logging through Claude Code slash commands.
+Clean up the dashboard UI (Overview too long, weak empty state, generic copy, duplicate "This week") using 3 reference repos, only after Krisna approves the audit.
 
 ## Decisions (Krisna's own)
-- Public repo `daily-progress` on GitHub Pages. Krisna accepts that the data is publicly readable, so no sensitive notes go in entries.
-- Node.js LTS and GitHub CLI were installed with winget, with Krisna's approval.
-- Approved the Stage 1 spec, the Stage 2 result, and the SPEC.md update.
-- Daily targets are the defaults: study 120, exercise 45, career 60.
+- Reference look: dark, steel blue + amber + frost white, Figtree font, top tabs Overview / Planner / Projects / Goals (done, pushed `ac1a355`).
+- "Dashboard" text replaces the logo; Android-friendly layout (done).
+- Move Log and Data off the Overview; fix empty state; replace generic copy with real data ("Streak 3 hari · 2j 10m minggu ini"); merge the two "This week" cards.
+- References cloned `--depth 1` into `refs/` (gitignored): cal-heatmap, shadcn-admin (Tasks), shadcn-ui dashboard example.
+- Audit approved. Tabs: Overview / Planner / Log / Goals (Projects removed). UI stays in English.
 
 ## Done
-- Stages 0–3 are committed and pushed to https://github.com/krisnaananta77-ops/daily-progress. The last commit is `56681cb`.
-- The details are in the repo: `docs/LOG.md` (log), `docs/DECISIONS.md` (ADR-001) and `docs/SPEC.md` (contract, including the revision 1 rules).
-- Tests: `node tests/run.js` gives 214/214 PASS.
+- Redesign + Planner + Deep Work timer: pushed, commit `ac1a355`.
+- Audit: `docs/audit/UI_AUDIT_2026-12-05.md`.
+- `.gitignore` now has `refs/` (not committed yet).
 
 ## Next tasks (in order)
-1. **Set up the working folder.** Clone the repo into a permanent folder and open Claude Code there, so the `.claude/commands/` slash commands load: `gh repo clone krisnaananta77-ops/daily-progress`. Done when `/today` runs.
-2. **Stage 4, export.** Run `node scripts/cli.js export --data tests/fixtures/sample-progress.json --now 2026-12-05T12:00:00+07:00 --no-git`, then open the xlsx with a separate script (e.g. Python openpyxl). Done when the sheets are exactly Log / Daily Summary / Weekly Summary with 10 / 8 / 2 rows, and the CSV has a BOM.
-3. **Stage 5 remainder.** Pages is already live (commit 23eb805), with the SW verified. Still to do: one real `/log` + `/undo` to test the live push path, then check that the site shows the entry within about 1 min.
-4. **Stage 6, QA.**
-   - Check 375px and the empty state.
-   - Load 1 year of dummy data through `?data=` and check performance.
-   - Test 23:59 WIB and duplicate sync.
-   - Delete all the dummy data.
-5. **Final deliverable.** Score the acceptance criteria (each must be ≥ 8, with no inflated scores). Deliver the live URL, the command cheat-sheet, the export and sync how-tos, and the known limitations.
+1. Implement the 4 points + reference patterns: input the audit file; output edits to `index.html`, `css/style.css`, `js/*.js`; done when `node tests/run.js` passes and the empty state (no `?data=`) and sample mode both look right at 1280 px and 412 px.
+2. Commit `.gitignore` + changes, push.
+3. Old open items: Stage 4 export check, live `/log` + `/undo`, Stage 6 QA (see `docs/LOG.md`).
 
 ## Key numbers and sources
 | Item | Value | Source |
 |---|---|---|
-| Chart.js | 4.4.1, sha512-CQBWl4… | SPEC §0 (hash computed by Opus) |
-| SheetJS | 0.18.5, sha512-r22gCh… | SPEC §0, `scripts/cli.js` |
-| CLI log time | about 135 ms, excluding push | Stage 2 test |
-| Fixture check | today 135, week 495 vs 50, streaks 4/1/1/1 | SPEC §7 |
+| Tests | 218/218 PASS | `node tests/run.js` |
+| Overview height | about 1,860 px (desktop) | browser check |
+| SW cache | `dp-v3` | `sw.js` |
 
 ## Open questions
-- None waiting on Krisna.
+- None. Status copy in English, e.g. "3-day streak · 2h 10m this week".
 
 ## Notes for next session
-- Role setup: Opus orchestrates and reviews, and Sonnet (Agent, model "sonnet") builds. Review every output by running it.
-- Bash needs `export PATH="/c/Program Files/nodejs:$PATH"` until Claude Code is restarted.
-- Test mode URL: `?data=tests/fixtures/sample-progress.json&now=2026-12-05T12:00:00%2B07:00`.
-- Open nits: the subject select is cropped on the desktop quick-add, and heatmap cells on a phone are 21px wide.
-- Start each reply with "Krisna,". Keep it concise.
+- Repo: `C:\Users\produ\Documents\daily-progress` (the `Claude Code\Dashboard` folder is empty; its `.claude/launch.json` serves the repo on port 8765).
+- No React, no build step, no new libraries; copy patterns from `refs/` only, never run code from it.
+- Planner and Deep Work data live in localStorage only.
+- Start each reply with "Krisna,". Keep it short.
