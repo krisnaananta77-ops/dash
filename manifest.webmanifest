@@ -1,7 +1,7 @@
 {
   "name": "Daily Progress",
   "short_name": "Progress",
-  "description": "Log study, exercise and career time.",
+  "description": "Log study and career time, with a deep work timer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

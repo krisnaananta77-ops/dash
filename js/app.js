@@ -470,12 +470,22 @@ function setupTabs() {
   $('day-next').addEventListener('click', () => { state.day = addDays(state.day || clock().date, 1); render(); });
   showView(LOG_HASHES.includes(location.hash) ? 'log' : location.hash === '#today' ? 'overview' : store.get(VIEW_KEY) || 'overview');
   // The browser tried to scroll to the hash while its tab was still hidden: do it now.
-  if (['#data', '#account'].includes(location.hash)) requestAnimationFrame(() => $(location.hash.slice(1))?.scrollIntoView({ block: 'start' }));
+  if (['#data', '#account'].includes(location.hash)) requestAnimationFrame(() => scrollUnderHeader($(location.hash.slice(1))));
+}
+
+/** Scroll so the element sits just under the sticky header (taller on phones, where the tabs wrap below the title). */
+function scrollUnderHeader(node) {
+  if (!node) return;
+  const header = document.querySelector('.top')?.getBoundingClientRect().bottom || 0;
+  // Layout position (offsetTop chain), not getBoundingClientRect: the tab's cards are still sliding in with a transform.
+  let y = 0;
+  for (let n = node; n; n = n.offsetParent) y += n.offsetTop;
+  window.scrollTo({ top: Math.max(0, y - header - 12), behavior: 'instant' });
 }
 
 function goQuickAdd() {
   showView('log');
-  $('quick-add').scrollIntoView({ block: 'start' });
+  scrollUnderHeader($('quick-add'));
   quickAdd?.focusMinutes();
 }
 

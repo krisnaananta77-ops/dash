@@ -627,3 +627,7 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .bg { display: none; }
 }
+
+/* in-page anchors (#account, #data, #quick-add) land below the sticky header */
+.card[id] { scroll-margin-top: 124px; }
+@media (min-width: 700px) { .card[id] { scroll-margin-top: 96px; } }
