@@ -71,7 +71,8 @@ export function createCloud(opts) {
       cache: 'no-store',
       headers: {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${auth && session ? session.access_token : SUPABASE_ANON_KEY}`,
+        // Publishable keys (sb_publishable_...) are not JWTs: send a Bearer token only for a signed-in user.
+        ...(auth && session ? { Authorization: `Bearer ${session.access_token}` } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...headers,
       },
@@ -132,6 +133,10 @@ export function createCloud(opts) {
   }
   async function verifyCode(email, token) {
     setSession(await call('/auth/v1/verify', { method: 'POST', auth: false, body: { type: 'email', email, token } }));
+  }
+  /** Which sign-in providers the project has switched on (Google needs extra setup). */
+  async function providers() {
+    try { const j = await call('/auth/v1/settings', { auth: false }); return { google: !!j?.external?.google }; } catch { return { google: false }; }
   }
   function signInWithGoogle() {
     location.assign(`${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo())}`);
@@ -287,7 +292,7 @@ export function createCloud(opts) {
     signedIn: () => !!session,
     email: () => session?.user?.email || '',
     status: () => ({ ...status, waiting: outbox.length }),
-    consumeRedirect, sendLink, verifyCode, signInWithGoogle, signOut,
+    consumeRedirect, providers, sendLink, verifyCode, signInWithGoogle, signOut,
     entries, unsent, put, remove, adopt, markStateDirty, sync, start,
   };
 }

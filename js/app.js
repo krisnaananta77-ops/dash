@@ -46,7 +46,7 @@ let deepWork = null;
 let cloud = null;
 let servedOffline = false;
 // Sign-in form state for the Sync card.
-const acct = { sentTo: '', busy: false, message: '' };
+const acct = { sentTo: '', busy: false, message: '', google: false };
 
 // ---------------------------------------------------------------- storage
 
@@ -306,7 +306,7 @@ function renderAccountCard() {
   if (testMode) { $('account').hidden = true; return; }
   const on = signedIn();
   renderAccount($('account'), {
-    configured: !!cloud?.configured, signedIn: on, email: on ? cloud.email() : '',
+    configured: !!cloud?.configured, google: acct.google, signedIn: on, email: on ? cloud.email() : '',
     status: on ? cloud.status() : null, sentTo: acct.sentTo, busy: acct.busy, message: acct.message,
     importCount: repoImportCount(), localCount: on ? 0 : state.pending.length,
   }, {
@@ -525,6 +525,7 @@ export async function init() {
     });
     const back = cloud.configured ? await cloud.consumeRedirect() : { done: false };
     if (back.error) acct.message = `Sign-in did not finish: ${back.error}`;
+    if (cloud.configured) cloud.providers().then((p) => { acct.google = p.google; render(); });
     refreshSources();
   }
   quickAdd = initQuickAdd($('add-form'), {

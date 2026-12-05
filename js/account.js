@@ -13,7 +13,7 @@ const STATE_TEXT = {
 };
 
 /**
- * m = {configured, signedIn, email, status:{state, error, waiting}, sentTo, importCount, localCount, busy, message}
+ * m = {configured, google, signedIn, email, status:{state, error, waiting}, sentTo, importCount, localCount, busy, message}
  * h = {sendLink(email), verify(email, code), google(), resetEmail(), syncNow(), signOut(), importRepo()}
  */
 export function renderAccount(root, m, h) {
@@ -21,22 +21,23 @@ export function renderAccount(root, m, h) {
   if (sig === lastSig) return;
   lastSig = sig;
   clear(root);
-  root.append(el('h2', { id: 'h-account', text: 'Sync' }));
+  const add = (...kids) => root.append(...kids.filter((k) => k !== null && k !== undefined));
+  add(el('h2', { id: 'h-account', text: 'Sync' }));
 
   if (!m.configured) {
-    root.append(el('p', { class: 'muted', text: 'Entries, plans and the deep work timer are saved on this device. Sync across devices is not set up for this site yet (docs/SYNC_SETUP.md).' }));
+    add(el('p', { class: 'muted', text: 'Entries, plans and the deep work timer are saved on this device. Sync across devices is not set up for this site yet (docs/SYNC_SETUP.md).' }));
     return;
   }
 
   if (!m.signedIn) {
-    root.append(el('p', { class: 'muted', text: m.localCount
+    add(el('p', { class: 'muted', text: m.localCount
       ? `${m.localCount} ${m.localCount === 1 ? 'entry is' : 'entries are'} saved on this device only. Sign in and they move to your account, then stay in sync on your phone and computer.`
       : 'Saved on this device only. Sign in to keep your progress in sync on your phone and computer.' }));
     if (m.message) root.append(el('p', { class: 'err', text: m.message }));
 
     if (m.sentTo) {
       const code = el('input', { id: 'acc-code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '10', placeholder: '123456' });
-      root.append(
+      add(
         el('p', {}, 'Check ', el('b', { text: m.sentTo }), '. Open the link on this device, or type the code from the email.'),
         el('form', {
           class: 'acc-row', novalidate: true,
@@ -50,7 +51,7 @@ export function renderAccount(root, m, h) {
     }
 
     const email = el('input', { id: 'acc-email', type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'you@example.com', maxlength: '120' });
-    root.append(
+    add(
       el('form', {
         class: 'acc-row', novalidate: true,
         onsubmit: (ev) => {
@@ -62,15 +63,15 @@ export function renderAccount(root, m, h) {
       },
         el('div', { class: 'field grow' }, el('label', { for: 'acc-email', text: 'Email' }), email),
         el('button', { type: 'submit', class: 'btn primary', disabled: m.busy, text: m.busy ? 'Sending…' : 'Email me a link' })),
-      el('div', { class: 'acc-or' }, el('span', { class: 'muted', text: 'or' })),
-      el('button', { type: 'button', class: 'btn acc-google', onclick: h.google, text: 'Continue with Google' }),
+      m.google ? el('div', { class: 'acc-or' }, el('span', { class: 'muted', text: 'or' })) : null,
+      m.google ? el('button', { type: 'button', class: 'btn acc-google', onclick: h.google, text: 'Continue with Google' }) : null,
     );
     return;
   }
 
   const s = m.status;
   const label = s.state === 'offline' && s.waiting ? `Offline · ${s.waiting} ${s.waiting === 1 ? 'change' : 'changes'} waiting` : STATE_TEXT[s.state] || s.state;
-  root.append(
+  add(
     el('p', { class: `acc-status st-${s.state}` }, el('i', { class: 'dot', 'aria-hidden': 'true' }), el('b', { text: label }), el('span', { class: 'muted', text: ` · ${m.email}` })),
     s.state === 'error' && s.error ? el('p', { class: 'err', text: s.error }) : null,
     el('p', { class: 'muted', text: 'Syncs on its own: after every change, every 20 seconds while open, and when you come back to the app.' }),
