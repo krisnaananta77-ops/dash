@@ -295,7 +295,8 @@ function showView(name) {
 }
 
 function setupTabs() {
-  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { showView(t.dataset.view); window.scrollTo({ top: 0 }); }));
+  // Jump (not smooth-scroll) to the top on a tab switch: the cards animate in instead, so the page never scrolls and swaps at once.
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { showView(t.dataset.view); window.scrollTo({ top: 0, behavior: 'instant' }); }));
   // Links into the overview (#quick-add, #today, #data) switch back to it first.
   const toOverview = () => { if (['#quick-add', '#today', '#data'].includes(location.hash)) showView('overview'); };
   window.addEventListener('hashchange', toOverview);
@@ -303,7 +304,7 @@ function setupTabs() {
   document.querySelectorAll('.js-goto').forEach((b) => b.addEventListener('click', () => {
     showView(b.dataset.goto);
     if (b.dataset.goto === 'planner') planner?.openDay(state.day || clock().date);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }));
   document.querySelectorAll('.js-quickadd').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); goQuickAdd(); }));
   $('day-prev').addEventListener('click', () => { state.day = addDays(state.day || clock().date, -1); render(); });
@@ -393,7 +394,8 @@ export async function init() {
   });
   setupTabs();
   render();
-  document.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(i)));
+  // Stagger index per view (capped), so a tab's first card never waits behind the other tabs' cards.
+  document.querySelectorAll('.view').forEach((v) => v.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 5)))));
   setupQuickAddAccess();
   if (document.readyState === 'complete') startCharts();
   else window.addEventListener('load', startCharts, { once: true });

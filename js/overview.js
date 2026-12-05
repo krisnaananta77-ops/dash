@@ -40,7 +40,7 @@ export function renderCatCards(hosts, { totals, targets }) {
         el('p', { class: 'glow-sub' }),
         el('p', { class: 'glow-num' }),
         el('span', { class: 'glow-bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} progress`, 'aria-valuemin': '0' },
-          el('span', { class: 'fill', style: `width:${prevPct[c] ?? 0}%` })));
+          el('span', { class: 'fill', style: `--w:${prevPct[c] ?? 0}%` })));
       num = host.querySelector('.glow-num');
       void host.offsetWidth; // start the bar at its old width so the change animates
     }
@@ -51,7 +51,7 @@ export function renderCatCards(hosts, { totals, targets }) {
     bar.setAttribute('aria-valuenow', String(Math.min(got, target)));
     bar.setAttribute('aria-valuetext', `${got} of ${target} minutes`);
     const w = Math.min(100, pct);
-    bar.firstChild.style.width = `${w}%`;
+    bar.firstChild.style.setProperty('--w', `${w}%`);
     prevPct[c] = w;
   }
 }
