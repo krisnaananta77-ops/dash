@@ -25,13 +25,13 @@ export function renderAccount(root, m, h) {
   add(el('h2', { id: 'h-account', text: 'Sync' }));
 
   if (!m.configured) {
-    add(el('p', { class: 'muted', text: 'Entries, plans and the deep work timer are saved on this device. Sync across devices is not set up for this site yet (docs/SYNC_SETUP.md).' }));
+    add(el('p', { class: 'muted', text: 'Your time, plans and focus timer are saved on this device. Sync across devices is not set up for this site yet (docs/SYNC_SETUP.md).' }));
     return;
   }
 
   if (!m.signedIn) {
     add(el('p', { class: 'muted', text: m.localCount
-      ? `${m.localCount} ${m.localCount === 1 ? 'entry' : 'entries'} on this device only. Sign in to sync them.`
+      ? `${m.localCount} ${m.localCount === 1 ? 'time' : 'times'} saved on this device only. Sign in to sync them.`
       : 'Sign in to sync your phone and computer.' }));
     if (m.message) root.append(el('p', { class: 'err', text: m.message }));
 

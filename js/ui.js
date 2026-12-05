@@ -55,7 +55,7 @@ export function renderWeekFoot(root, r) {
   const active = past.filter((d) => d.totals.total > 0).length;
   root.append(
     el('p', {}, el('span', { class: 'muted', text: 'Top subject ' }), el('b', { text: r.topSubject ? r.topSubject.name : 'none yet' }), r.topSubject ? el('span', { class: 'muted', text: ` · ${fmtHM(r.topSubject.minutes)}` }) : null),
-    el('p', {}, el('span', { class: 'muted', text: 'Days with a session ' }), el('b', { text: `${active} of ${past.length}` })),
+    el('p', {}, el('span', { class: 'muted', text: 'Active days ' }), el('b', { text: `${active} of ${past.length}` })),
   );
 }
 
@@ -136,12 +136,12 @@ export function renderTable(root, entries, marks, onRemove, emptyText, sort, onS
     const isPending = pendingIds.has(e.id);
     const tags = el('td', { class: 'c-tags', 'data-label': 'Tags' });
     if (isPending) tags.append(el('span', { class: 'tag t-pending', text: pendingLabel }));
-    if (e.deep) tags.append(el('span', { class: 'tag t-deep', text: 'deep work' }));
+    if (e.deep) tags.append(el('span', { class: 'tag t-deep', text: 'focus' }));
     if (e.sample) tags.append(el('span', { class: 'tag t-sample', text: 'sample' }));
     if (removableIds.has(e.id)) {
       tags.append(el('button', {
         type: 'button', class: 'btn small', text: 'Remove', 'data-id': e.id,
-        'aria-label': `Remove entry: ${e.date} ${e.category} ${e.minutes} minutes`,
+        'aria-label': `Remove: ${e.date} ${e.category} ${e.minutes} minutes`,
         onclick: () => onRemove(e.id),
       }));
     }
@@ -342,7 +342,7 @@ export function initQuickAdd(form, ctx) {
       saveMemo();
       memo[category].detail = undefined;
       buildCategory();
-      toast(`Removed ${niceName(value)} from the list. Past entries keep it.`);
+      toast(`Removed ${niceName(value)} from the list. Your past time stays.`);
     }
     showButtons();
     return box;

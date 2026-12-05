@@ -9,7 +9,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function renderDayline(els, { day, today, done, total }) {
   els.num.textContent = String(+day.slice(8, 10));
   els.mon.textContent = MONTHS[+day.slice(5, 7) - 1];
-  els.label.textContent = day === today ? 'Your daily goals' : `${WEEKDAY_NAMES[weekdayIndex(day)]} goals`;
+  els.label.textContent = day === today ? "Today's goals" : `${WEEKDAY_NAMES[weekdayIndex(day)]} goals`;
   els.goals.textContent = `${done}/${total}`;
   els.next.disabled = day >= today;
 }
@@ -17,16 +17,13 @@ export function renderDayline(els, { day, today, done, total }) {
 /** Real numbers instead of slogans: "3-day streak · 2h 10m this week" over "2/6 goals today · 45m logged". */
 export function renderStatus(els, { done, total, minutes, isToday, day, streak, weekMinutes, empty }) {
   let t;
-  if (empty) t = 'No sessions logged yet';
+  if (empty) t = 'No time added yet';
   else if (streak > 1) t = `${streak}-day streak · ${fmtHM(weekMinutes)} this week`;
   else t = `${fmtHM(weekMinutes)} this week`;
   const when = isToday ? 'today' : `on ${WEEKDAY_NAMES[weekdayIndex(day)]}`;
-  const parts = [];
-  if (total) parts.push(`${done}/${total} goals ${when}`);
-  if (minutes) parts.push(`${fmtHM(minutes)} logged`);
-  else if (!total) parts.push(`nothing planned ${when}`);
+  // Goals are counted in the day row below, so this line only says how much time is in.
   els.title.textContent = t;
-  els.sub.textContent = parts.join(' · ');
+  els.sub.textContent = minutes ? `${fmtHM(minutes)} done ${when}` : empty ? 'Start the focus timer or add time' : `Nothing added ${when}`;
 }
 
 // ---------------------------------------------------------------- glowing category cards
@@ -57,7 +54,7 @@ export function renderCatCards(hosts, { totals, targets, deep = {}, empty }) {
     } else {
       clear(num).append(String(got), el('span', { class: 'unit', text: ' min' }));
       const base = pct >= 100 ? `Target ${target} min ✓` : `${pct}% of ${target} min`;
-      sub.textContent = deep[c] ? `${base} · ${fmtHM(deep[c])} deep` : base;
+      sub.textContent = deep[c] ? `${base} · ${fmtHM(deep[c])} focus` : base;
     }
     const bar = host.querySelector('.glow-bar');
     bar.setAttribute('aria-valuemax', String(target));
@@ -81,7 +78,7 @@ const ICON = {
 export function renderTimeline(root, countEl, items, isToday) {
   clear(root);
   countEl.textContent = `${items.length} ${items.length === 1 ? 'task' : 'tasks'} for ${isToday ? 'today' : 'this day'}`;
-  if (!items.length) { root.append(el('li', { class: 'empty', text: 'Nothing planned. Add a task in Planner.' })); return; }
+  if (!items.length) { root.append(el('li', { class: 'empty', text: 'Nothing planned. Add a task in Plan.' })); return; }
   for (const it of items) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 20 20');
@@ -182,7 +179,7 @@ export function initDeepWork(root, ctx) {
     timeEl.setAttribute('aria-label', fmtHMS(e));
     const running = st.since !== null;
     root.classList.toggle('running', running);
-    toggle.setAttribute('aria-label', running ? 'Pause deep work timer' : 'Start deep work timer');
+    toggle.setAttribute('aria-label', running ? 'Pause focus timer' : 'Start focus timer');
     toggle.setAttribute('aria-pressed', String(running));
     logBtn.disabled = e < 60;
     resetBtn.disabled = e === 0;

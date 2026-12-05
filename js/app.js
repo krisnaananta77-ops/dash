@@ -182,7 +182,7 @@ async function loadData() {
     } else state.committed = entries;
   } catch (e) {
     state.committed = [];
-    banner(banners, 'data', `Could not load ${path} (${e.message}). Quick-add still works; entries stay pending in this browser.`, 'error');
+    banner(banners, 'data', `Could not load ${path} (${e.message}). You can still add time; it stays on this device.`, 'error');
   }
   if (servedOffline) banner(banners, 'offline', 'Offline \u2014 showing last synced data', 'warn');
   if (testMode) {
@@ -286,8 +286,8 @@ export function render() {
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
-  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'pending' }, removePending,
-    all.length === 0 ? 'No entries yet \u2014 add one with Quick add.' : filtered ? 'No entries match these filters.' : 'No entries.', state.sort, setSort);
+  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device' }, removePending,
+    all.length === 0 ? 'Nothing here yet. Add your time above.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
   sel.selectedIndex = opt;
@@ -333,7 +333,7 @@ function renderFirstRun(empty) {
   const syncStep = card.querySelector('[data-step="sync"]');
   syncStep.hidden = testMode || !cloud?.configured;
   syncStep.classList.toggle('done', signedIn());
-  $('h-first').textContent = logged ? 'One step left: sync this device' : 'Log your first session';
+  $('h-first').textContent = logged ? 'One step left: sign in' : 'Start here';
 }
 
 // ---------------------------------------------------------------- sync badge and account card
@@ -400,7 +400,7 @@ function renderAccountCard() {
 function afterSignIn() {
   if (state.pending.length) {
     cloud.adopt(state.pending);
-    toast(`${state.pending.length} entries from this device moved into your account.`);
+    toast(`${state.pending.length} saved times from this device moved into your account.`);
     savePending([]);
   }
   refreshSources();
@@ -465,7 +465,7 @@ function startCharts() {
 // ---------------------------------------------------------------- top tabs (Overview, Planner, Projects, Goals)
 
 const VIEW_KEY = 'dp.view.v1';
-const VIEW_TITLES = { overview: 'Today', planner: 'Plan your days', log: 'Your log', goals: 'Streaks and consistency' };
+const VIEW_TITLES = { overview: 'Today', planner: 'Plan your week', log: 'Input your time', goals: 'Your progress' };
 const LOG_HASHES = ['#quick-add', '#data', '#account'];
 
 function showView(name) {
@@ -610,7 +610,7 @@ export async function init() {
       addPending(entry);
       if (fromTimer) deepWork?.done();
       const what = (entry.subject || entry.activity || '').replace(/-/g, ' ');
-      toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}${fromTimer ? ' (deep work). Timer reset.' : '.'}`);
+      toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}${fromTimer ? ' (focus timer). Timer reset.' : '.'}`);
     },
   });
   planner = initPlanner($('planning'), {

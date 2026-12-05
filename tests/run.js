@@ -1090,7 +1090,7 @@ t('manifest has the required fields, icons exist and shortcuts point at hashes',
   const has = (size, purpose) => m.icons.some((i) => i.sizes === size && i.purpose === purpose && i.type === 'image/png');
   assert.ok(has('192x192', 'any') && has('512x512', 'any') && has('512x512', 'maskable'));
   for (const i of m.icons) assert.ok(existsSync(join(ROOT, i.src)), i.src);
-  assert.deepEqual(m.shortcuts.map((x) => [x.name, x.url]), [['Quick add', './#quick-add'], ['Today', './#today']]);
+  assert.deepEqual(m.shortcuts.map((x) => [x.name, x.url]), [['Add time', './#quick-add'], ['Today', './#today']]);
   for (const v of [m.start_url, m.scope, ...m.icons.map((i) => i.src), ...m.shortcuts.map((x) => x.url)]) assert.ok(!v.startsWith('/') && !/^https?:/.test(v), `relative: ${v}`);
 });
 t('service worker: every precache path exists, data is network-first, no silent skipWaiting', () => {

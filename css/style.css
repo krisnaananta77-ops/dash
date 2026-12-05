@@ -300,9 +300,9 @@ code { background: var(--tile); }
   transform: translateX(calc(var(--i) * 100%));
 }
 
-/* floating log button (phones) */
+/* floating "+ Add time" button (phones): a pill so the label fits on one line */
 .fab {
-  display: none; position: fixed; z-index: 15; width: 56px; height: 56px; border-radius: 50%;
+  display: none; position: fixed; z-index: 15; height: 52px; padding: 0 20px; border-radius: 26px; white-space: nowrap;
   right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
   align-items: center; justify-content: center; text-decoration: none; font-weight: 800; font-size: .85rem; color: var(--text);
   background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
