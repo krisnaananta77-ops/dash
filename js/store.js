@@ -771,10 +771,12 @@ export function streaks(entries, today) {
   return { study: calc(cats.study), exercise: calc(cats.exercise), career: calc(cats.career), all: calc(all) };
 }
 
-export function heatLevel(total, targetSum) {
+/** Fixed hour bands: 0 | under 2h | 2-4h | 4-6h | 6-8h | 8h+ (levels 0..5). */
+export const HEAT_BANDS = [120, 240, 360, 480];
+export function heatLevel(total) {
   if (!(total > 0)) return 0;
-  const r = total / targetSum;
-  return r < 0.25 ? 1 : r < 0.5 ? 2 : r < 1 ? 3 : 4;
+  const i = HEAT_BANDS.findIndex((b) => total < b);
+  return i === -1 ? HEAT_BANDS.length + 1 : i + 1;
 }
 
 /** Flat list of {date,col,row,total,level,future}; col 0 is the oldest week, row 0 is Monday. */
@@ -787,7 +789,7 @@ export function heatCells(entries, today, weeks = 12, config = DEFAULT_CONFIG) {
     for (let row = 0; row < 7; row++) {
       const date = addDays(first, col * 7 + row);
       const total = byDate.get(date)?.total || 0;
-      cells.push({ date, col, row, total, level: heatLevel(total, sum), future: date > today });
+      cells.push({ date, col, row, total, level: heatLevel(total), future: date > today });
     }
   }
   return cells;

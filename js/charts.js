@@ -87,19 +87,13 @@ export function renderWeekChart(canvas, report, dailyTarget) {
 
 // ---------------------------------------------------------------- heatmap
 
-function legendRanges(sum) {
-  const q = (x) => Math.ceil(x * sum);
-  return [
-    ['0', '0'], [`1\u2013${q(0.25) - 1}`, '1'], [`${q(0.25)}\u2013${q(0.5) - 1}`, '2'],
-    [`${q(0.5)}\u2013${sum - 1}`, '3'], [`${sum}+`, '4'],
-  ];
-}
+const LEGEND = [['0', '0'], ['Under 2h', '1'], ['2–4h', '2'], ['4–6h', '3'], ['6–8h', '4'], ['8h+', '5']];
 
 /** cells = heatCells(...) (col-major, 7 rows). */
 export function renderHeatmap(root, cells, targetSum) {
   const keepScroll = root.querySelector('.heat')?.scrollLeft;
   clear(root);
-  const grid = el('div', { class: 'heat-grid', role: 'grid', 'aria-label': 'Minutes per day, last 12 weeks. Arrow keys move between days.' });
+  const grid = el('div', { class: 'heat-grid', role: 'grid', 'aria-label': 'Learning time per day, last 12 weeks. Arrow keys move between days.' });
   const detail = el('p', { class: 'heat-detail muted', 'aria-live': 'polite', text: '' });
   const btns = new Map();
   const live = cells.filter((c) => !c.future);
@@ -127,7 +121,7 @@ export function renderHeatmap(root, cells, targetSum) {
     t.tabIndex = -1; next.tabIndex = 0; next.focus();
   });
   const rowLabels = el('div', { class: 'heat-rows', 'aria-hidden': 'true' }, WEEKDAY_NAMES.map((n, i) => el('span', { text: i % 2 === 0 ? n : '' })));
-  const legend = el('ul', { class: 'heat-legend' }, legendRanges(targetSum).map(([range, lvl]) => el('li', {}, el('span', { class: `swatch l${lvl}` }), ` ${range} min`)));
+  const legend = el('ul', { class: 'heat-legend' }, LEGEND.map(([range, lvl]) => el('li', {}, el('span', { class: `swatch l${lvl}` }), ` ${range}`)));
   const heat = el('div', { class: 'heat' }, rowLabels, grid);
   root.append(heat, detail, legend);
   // On phones the grid scrolls inside the card: open at the newest weeks (right edge) and keep the position on re-render.

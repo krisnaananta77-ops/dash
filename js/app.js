@@ -1,6 +1,6 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
-  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks, activeStreak,
+  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
   heatCells, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
   mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
 } from './store.js';
@@ -13,7 +13,7 @@ import { renderAccount } from './account.js';
 import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
-import { renderDayline, renderStatus, renderCatCards, renderTimeline, initDeepWork, fmtHMS } from './overview.js';
+import { renderDayline, renderCatCards, renderTimeline, initDeepWork, fmtHMS } from './overview.js';
 
 const PAGE = 50;
 const params = new URLSearchParams(location.search);
@@ -254,10 +254,6 @@ export function render() {
   const done = goals.filter((g) => g.state === 'done').length;
   renderDayline({ num: $('day-num'), mon: $('day-mon'), label: $('day-label'), goals: $('goals-done'), next: $('day-next') }, { day, today, done, total: goals.length });
   const week = weekReport(all, today, today, config);
-  renderStatus({ title: $('status-title'), sub: $('status-sub') }, {
-    done, total: goals.length, minutes: totals.total, isToday: day === today, day,
-    streak: activeStreak(all, today), weekMinutes: week.totals.total, empty,
-  });
   const deep = {};
   for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
   renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets, deep, empty });

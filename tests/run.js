@@ -398,16 +398,17 @@ t('streaks match section 7.1, and the variant without today', () => {
   const s2 = S.streaks(e.slice(0, 7), '2026-12-05');
   assert.deepEqual([s2.study.current, s2.study.todayLogged, s2.exercise.current, s2.exercise.longest, s2.all.longest], [3, false, 0, 1, 0]);
 });
-t('heatLevel thresholds', () => {
-  const levels = [[0, 0], [50, 1], [30, 1], [165, 3], [120, 3], [75, 2], [135, 3], [225, 4], [300, 4], [56, 1], [57, 2]];
-  for (const [min, lvl] of levels) assert.equal(S.heatLevel(min, 225), lvl, `${min}`);
+t('heatLevel: hour bands', () => {
+  // Fixed hour bands: 0 | under 2h | 2-4h | 4-6h | 6-8h | 8h+
+  const levels = [[0, 0], [1, 1], [119, 1], [120, 2], [239, 2], [240, 3], [359, 3], [360, 4], [479, 4], [480, 5], [900, 5]];
+  for (const [min, lvl] of levels) assert.equal(S.heatLevel(min), lvl, `${min}`);
 });
 t('heatCells: 12 weeks x 7, Monday start, future flagged', () => {
   const cells = S.heatCells(fixtureData().entries, '2026-12-05', 12, CONFIG);
   assert.equal(cells.length, 84);
   assert.equal(cells[0].date, S.addDays(S.weekStart('2026-12-05'), -77));
   assert.equal(S.weekdayIndex(cells[0].date), 0);
-  assert.equal(cells.find((c) => c.date === '2026-12-05').level, 3);
+  assert.equal(cells.find((c) => c.date === '2026-12-05').level, 2);
   assert.equal(cells.find((c) => c.date === '2026-12-06').future, true);
 });
 t('roundHalfUp', () => { assert.equal(S.roundHalfUp(62.5), 63); assert.equal(S.roundHalfUp(66.67), 67); });

@@ -105,10 +105,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 40px; }
   .heat-cell .dot { width: 34px; height: 34px; border-radius: 6px; }
 }
 .l0 .dot, .swatch.l0 { background: var(--track); }
-.l1 .dot, .swatch.l1 { background: color-mix(in srgb, var(--accent) 25%, var(--track)); }
-.l2 .dot, .swatch.l2 { background: color-mix(in srgb, var(--accent) 50%, var(--track)); }
-.l3 .dot, .swatch.l3 { background: color-mix(in srgb, var(--accent) 75%, var(--track)); }
-.l4 .dot, .swatch.l4 { background: var(--accent); }
+.l1 .dot, .swatch.l1 { background: color-mix(in srgb, var(--accent) 20%, var(--track)); }
+.l2 .dot, .swatch.l2 { background: color-mix(in srgb, var(--accent) 38%, var(--track)); }
+.l3 .dot, .swatch.l3 { background: color-mix(in srgb, var(--accent) 56%, var(--track)); }
+.l4 .dot, .swatch.l4 { background: color-mix(in srgb, var(--accent) 76%, var(--track)); }
+.l5 .dot, .swatch.l5 { background: var(--accent); }
 .heat-grid { min-width: 0; }
 .heat-detail { margin-top: 8px; min-height: 1.4em; font-size: 0.9rem; }
 .heat-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: var(--muted); }
@@ -481,16 +482,8 @@ input[type=text].pl-target { width: 4.6rem; min-height: 36px; padding: 4px 8px; 
    ---------------------------------------------------------------------- */
 body:not([data-active=overview]) .only-overview { display: none !important; }
 .hero-title { min-width: 0; }
-.hero-status { display: flex; align-items: center; gap: 16px; padding-left: 32px; border-left: 1px solid var(--glass-edge); min-height: 64px; }
-.status-ico { display: grid; place-items: center; width: 58px; height: 62px; border-radius: 14px; background: linear-gradient(180deg, #4a4e57, #1c1e23); border: 1px solid rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 10px 24px rgba(0, 0, 0, .5); }
-.status-ico svg { width: 26px; height: 26px; padding: 4px; border-radius: 7px; background: rgba(255, 255, 255, .14); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.status-t { margin: 0 0 2px; font-size: 1.25rem; }
-.status-s { margin: 0; color: var(--muted); }
-.hero-actions { margin-left: auto; display: flex; align-items: center; gap: 22px; }
 .btn.steel { background: var(--steel); color: var(--on-steel); border: 0; border-radius: 999px; padding: 0 26px; min-height: 48px; font-size: 1.02rem; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 8px 24px rgba(111, 131, 165, .28); }
 .btn.steel:hover { background: var(--steel); filter: brightness(1.08); }
-@media (max-width: 899px) { .hero-status { padding-left: 0; border-left: 0; } .hero-actions { margin-left: 0; } }
-
 .dayline { display: flex; align-items: center; gap: 22px; padding: 14px 4px; border-top: 1px solid var(--glass-edge); border-bottom: 1px solid var(--glass-edge); }
 .datebox { display: grid; justify-items: center; align-content: center; width: 72px; height: 72px; border-radius: 16px; background: linear-gradient(180deg, #1c1e23, #111215); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi); line-height: 1.1; flex: none; }
 .datebox b { font-size: 1.35rem; font-weight: 500; }
@@ -666,12 +659,6 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
   .brand { font-size: 1.2rem; }
   .hero { padding: 18px 2px 16px; gap: 16px; }
   .hero-title { flex: 1 1 100%; }
-  .hero-status { flex: 1 1 100%; gap: 14px; min-height: 0; }
-  .status-ico { width: 48px; height: 52px; border-radius: 12px; }
-  .status-t { font-size: 1.1rem; }
-  .status-s { font-size: .92rem; }
-  .hero-actions { flex: 1 1 100%; gap: 14px; justify-content: space-between; }
-  .hero-actions .btn.steel { flex: 1; }
   .card { padding: 18px; border-radius: 24px; }
   .glow { border-radius: 24px; }
   .area-timeline .card-head { align-items: flex-start; }
@@ -804,9 +791,9 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
   .lg:hover::before { opacity: 1; }
 }
 
-/* Overview opens on the status and actions; the date title stays for screen readers only */
+/* Overview opens on the date row; the page title stays for screen readers only */
+body[data-active=overview] .hero { padding: 6px 0 0; }
 body[data-active=overview] .hero-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-body[data-active=overview] .hero-status { padding-left: 0; border-left: 0; }
 
 /* Quick add: add your own Study subject / Career activity, or take one off the list */
 .slot-detail { display: block; }

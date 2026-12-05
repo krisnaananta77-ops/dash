@@ -14,18 +14,6 @@ export function renderDayline(els, { day, today, done, total }) {
   els.next.disabled = day >= today;
 }
 
-/** Real numbers instead of slogans: "3-day streak · 2h 10m this week" over "2/6 goals today · 45m logged". */
-export function renderStatus(els, { done, total, minutes, isToday, day, streak, weekMinutes, empty }) {
-  let t;
-  if (empty) t = 'No time added yet';
-  else if (streak > 1) t = `${streak}-day streak · ${fmtHM(weekMinutes)} this week`;
-  else t = `${fmtHM(weekMinutes)} this week`;
-  const when = isToday ? 'today' : `on ${WEEKDAY_NAMES[weekdayIndex(day)]}`;
-  // Goals are counted in the day row below, so this line only says how much time is in.
-  els.title.textContent = t;
-  els.sub.textContent = minutes ? `${fmtHM(minutes)} done ${when}` : empty ? 'Start the focus timer' : `Nothing added ${when}`;
-}
-
 // ---------------------------------------------------------------- glowing category cards
 
 const prevPct = {};
