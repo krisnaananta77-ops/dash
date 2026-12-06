@@ -143,6 +143,11 @@ export function initDeepWork(root, ctx) {
     const groups = [['study', 'Study'], ['career', 'Career']].map(([c, label]) => el('optgroup', { label },
       opts.filter((o) => o.category === c).map((o) => el('option', { value: valueOf(o), text: fmtTarget(o), 'data-label': shortLabel(o.detail) }))));
     clear(pick).append(...groups);
+    // No subjects or activities yet: point to Input > Study & CV instead of showing an empty picker.
+    const none = opts.length === 0;
+    root.querySelector('.dw-for').hidden = none;
+    root.querySelector('#dw-empty').hidden = !none;
+    root.querySelector('#dw-toggle').disabled = none;
     if (!st.target || !opts.some((o) => valueOf(o) === valueOf(st.target))) st.target = opts[0] || null;
     if (st.target) pick.value = valueOf(st.target);
     menu?.sync();

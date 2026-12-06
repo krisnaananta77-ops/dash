@@ -26,7 +26,7 @@ export function el(tag, props = {}, ...kids) {
 
 export const clear = (n) => { n.replaceChildren(); return n; };
 export const prettyDate = (iso) => `${WEEKDAY_NAMES[weekdayIndex(iso)]} ${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
-const niceName = (s) => String(s).replace(/-/g, ' ');
+export const niceName = (s) => String(s).replace(/-/g, ' ');
 const fmt = (n) => String(Number.isFinite(n) ? n : 0);
 
 // ---------------------------------------------------------------- today

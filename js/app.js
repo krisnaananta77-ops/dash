@@ -13,6 +13,7 @@ import { renderAccount } from './account.js';
 import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
+import { initTerms } from './terms.js';
 import { renderDayline, renderCatCards, renderTimeline, initDeepWork, fmtHMS } from './overview.js';
 
 const PAGE = 50;
@@ -47,6 +48,7 @@ let chartsReady = false;
 let quickAdd = null;
 let planner = null;
 let deepWork = null;
+let termsPanel = null;
 let cloud = null;
 let servedOffline = false;
 // Sign-in form state for the Sync card.
@@ -160,6 +162,7 @@ function termsChanged() {
   applyTerms();
   quickAdd?.refresh();
   deepWork?.refreshTargets();
+  termsPanel?.render();
   render();
 }
 function changeTerms(result) {
@@ -499,7 +502,24 @@ function startCharts() {
 
 const VIEW_KEY = 'dp.view.v1';
 const VIEW_TITLES = { overview: 'Today', planner: 'Plan your week', log: 'Input your time', goals: 'Your progress' };
-const LOG_HASHES = ['#data', '#account'];
+const LOG_HASHES = ['#data', '#account', '#terms'];
+
+// Input page switch: History | Study & CV (the lists behind the Focus timer).
+const INPUT_KEY = 'dp.inputtab.v1';
+function showInputPanel(name) {
+  if (name !== 'terms') name = 'history';
+  const seg = $('input-switch');
+  [...seg.querySelectorAll('input')].forEach((r, i) => { r.checked = r.value === name; if (r.checked) seg.style.setProperty('--i', String(i)); });
+  $('terms').hidden = name !== 'terms';
+  $('history').hidden = name !== 'history';
+  store.set(INPUT_KEY, name);
+}
+function bindInputSwitch() {
+  $('input-switch').addEventListener('change', (ev) => showInputPanel(ev.target.value));
+  showInputPanel(location.hash === '#terms' ? 'terms' : store.get(INPUT_KEY));
+  window.addEventListener('hashchange', () => { if (location.hash === '#terms') showInputPanel('terms'); });
+  document.addEventListener('click', (ev) => { if (ev.target.closest('a[href="#terms"]')) showInputPanel('terms'); });
+}
 
 function showView(name) {
   if (!VIEW_TITLES[name]) name = 'overview';
@@ -536,7 +556,7 @@ function setupTabs() {
   $('day-next').addEventListener('click', () => { state.day = addDays(state.day || clock().date, 1); render(); });
   showView(LOG_HASHES.includes(location.hash) ? 'log' : ['#today', '#deep-work'].includes(location.hash) ? 'overview' : store.get(VIEW_KEY) || 'overview');
   // The browser tried to scroll to the hash while its tab was still hidden: do it now.
-  if (['#data', '#account'].includes(location.hash)) requestAnimationFrame(() => scrollUnderHeader($(location.hash.slice(1))));
+  if (LOG_HASHES.includes(location.hash)) requestAnimationFrame(() => scrollUnderHeader($(location.hash.slice(1))));
 }
 
 /** Scroll so the element sits just under the sticky header (taller on phones, where the tabs wrap below the title). */
@@ -648,6 +668,7 @@ export async function init() {
         if (d) store.set(DEEP_KEY, JSON.stringify(d));
         applyTerms();
         quickAdd?.refresh();
+        termsPanel?.render();
         planner?.reload();
         deepWork?.reload();
       },
@@ -686,6 +707,12 @@ export async function init() {
       quickAdd.fromTimer({ minutes: Math.min(minutes, 1440), time: fmtHMS(secs), label: deepWork.label(target), target });
     },
   });
+  termsPanel = initTerms($('terms-body'), {
+    getConfig: () => state.config,
+    add: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
+    hide: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
+  });
+  bindInputSwitch();
   setupTabs();
   initGlassHover();
   render();

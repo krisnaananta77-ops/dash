@@ -847,3 +847,21 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 /* helper lines only take space when they say something */
 .dw-hint:empty { margin: 0; }
 .heat-detail { min-height: 1.5em; }
+
+/* Input page: History | Study & CV switch, and the Study & CV lists */
+.input-switch { width: 100%; max-width: 380px; margin: 0; }
+.area-terms .terms-lead { margin: -6px 0 16px; }
+.term-group + .term-group { margin-top: 22px; }
+.term-group .sub { margin-top: 0; }
+.term-list { display: grid; gap: 6px; margin-bottom: 10px; }
+.term-item { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 2px 2px 2px 16px; border-radius: 12px; background: var(--tile); box-shadow: inset 0 1px 0 var(--glass-hi); }
+.term-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-transform: none; }
+.term-item.c-career .term-name::first-letter { text-transform: uppercase; }
+.term-item .pl-del:disabled { opacity: .3; cursor: not-allowed; }
+.term-list .empty { color: var(--muted); padding: 8px 2px; }
+.term-add { display: flex; gap: 8px; }
+.term-add input { flex: 1 1 auto; min-width: 0; }
+.term-add .btn { flex: none; min-width: 84px; }
+.dw-empty { display: inline-flex; align-items: center; text-decoration: none; margin: 4px 0 6px; }
+.dw-empty[hidden] { display: none; }
+.dw-for[hidden] { display: none; }
