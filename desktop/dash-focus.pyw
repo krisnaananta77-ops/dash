@@ -285,6 +285,7 @@ class Circle:
         self.st = saved if valid(saved) else fresh_state()
         self.local_change = 0.0  # when this window last changed the timer; a pull right after it is ignored
         self.note = ""
+        self.last_sync = 0.0  # when the server last answered
 
         self.scale = dpi_scale()
         self.px = round(SIZE * self.scale)
@@ -372,6 +373,7 @@ class Circle:
     def _push(self, st):
         try:
             self.cloud.put_deep(st)
+            self.last_sync = time.time()
             self.root.after(0, self.set_note, "")
         except (urllib.error.URLError, OSError):
             self.root.after(0, self.set_note, "offline")
@@ -391,6 +393,7 @@ class Circle:
         self.root.after(0, self.apply_remote, deep, asked)
 
     def apply_remote(self, deep, asked):
+        self.last_sync = time.time()
         self.set_note("")
         # A click here after the pull started wins; the next pull brings the server back in step.
         if asked < self.local_change + 2 or not valid(deep):
@@ -405,11 +408,17 @@ class Circle:
     # --- menu
     def menu(self, e):
         m = tk.Menu(self.root, tearoff=0)
+        if self.cloud.signed_in():
+            when = time.strftime("%H:%M", time.localtime(self.last_sync)) if self.last_sync else "not yet"
+            m.add_command(label=f"Synced as {self.cloud.session.get('email', '')} · last {when}", state="disabled")
+            m.add_command(label="Sync now", command=lambda: threading.Thread(target=self._pull, daemon=True).start())
+        else:
+            m.add_command(label="Not synced: only this PC", state="disabled")
+            m.add_command(label="Sign in to sync…", command=self.sign_in)
+        m.add_separator()
         m.add_command(label="Open Dash (save time)", command=lambda: webbrowser.open(SITE))
         if self.cloud.signed_in():
-            m.add_command(label=f"Sign out {self.cloud.session.get('email', '')}".strip(), command=self.sign_out)
-        else:
-            m.add_command(label="Sign in to sync…", command=self.sign_in)
+            m.add_command(label="Sign out", command=self.sign_out)
         m.add_separator()
         m.add_command(label="Quit", command=self.root.destroy)
         m.tk_popup(e.x_root, e.y_root)
@@ -418,15 +427,23 @@ class Circle:
         email = simpledialog.askstring("Sign in", "Email you use in Dash:", parent=self.root)
         if not email:
             return
+        sent = f"Email sent to {email.strip()}."
         try:
             self.cloud.send_code(email.strip())
+        except urllib.error.HTTPError as err:
+            if err.code != 429:
+                messagebox.showerror("Sign in", f"Could not send the email: {err}", parent=self.root)
+                return
+            # Supabase sends only a few sign-in emails per hour. The newest link already received still works.
+            sent = ("No new email: too many sign-in emails this hour (Supabase limit).\n"
+                    "Use the newest unopened sign-in link you already got, or try again in about an hour.")
         except (urllib.error.URLError, OSError) as err:
-            messagebox.showerror("Sign in", f"Could not send the code: {err}", parent=self.root)
+            messagebox.showerror("Sign in", f"Could not send the email (offline?): {err}", parent=self.root)
             return
         code = simpledialog.askstring(
             "Sign in",
-            f"Email sent to {email.strip()}.\n\n"
-            "Right-click the sign-in link in it, choose Copy link,\n"
+            f"{sent}\n\n"
+            "Right-click the sign-in link in the email, choose Copy link,\n"
             "and paste it here (do not open it). A 6-digit code works too.",
             parent=self.root)
         if not code:
