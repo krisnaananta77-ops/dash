@@ -1,7 +1,7 @@
-// Desktop: "Pop out" puts the Focus timer in a small always-on-top window (Document Picture-in-Picture, Chrome/Edge 116+).
-// The window is one circle with the time; a click on it starts or pauses. Saving stays on the dashboard card.
-// It only mirrors the card and presses the card's own button, so all timer logic stays in overview.js.
-// Browsers without the API (Android, Firefox, Safari) never see the button.
+// The Focus timer as one circle with the time; a click on it starts or pauses. Saving stays on the dashboard card.
+// "Pop out" on desktop Chrome/Edge puts it in a small always-on-top window (Document Picture-in-Picture, 116+).
+// For a borderless circle on the Windows desktop, see desktop/dash-focus.pyw.
+// The circle only mirrors the card and presses the card's own button, so all timer logic stays in overview.js.
 import { el } from './ui.js';
 
 const SIZE = 120;
@@ -13,11 +13,32 @@ function compact(label) {
   return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
 }
 
+/** Puts the circle in `parent` and keeps it in step with the card. Returns a function that stops it. */
+function mountDial(card, parent) {
+  const srcTime = card.querySelector('#dw-time');
+  const srcToggle = card.querySelector('#dw-toggle');
+  const time = el('span', { class: 'pip-time', role: 'timer' });
+  const dial = el('button', { type: 'button', class: 'pip-dial' }, time);
+  parent.append(dial);
+  dial.addEventListener('click', () => srcToggle.click());
+
+  function mirror() {
+    const label = srcTime.getAttribute('aria-label') || '0h 00m 00s';
+    time.textContent = compact(label);
+    const running = card.classList.contains('running');
+    dial.classList.toggle('running', running);
+    dial.disabled = srcToggle.disabled;
+    dial.setAttribute('aria-label', `${label}. ${running ? 'Pause' : 'Start'} focus timer`);
+  }
+  const watch = new MutationObserver(mirror);
+  watch.observe(card, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled', 'aria-label'] });
+  mirror();
+  return () => watch.disconnect();
+}
+
 export function initFocusPip(card) {
   const pop = card.querySelector('#dw-pop');
   if (!pop || !('documentPictureInPicture' in window)) return;
-  const srcTime = card.querySelector('#dw-time');
-  const srcToggle = card.querySelector('#dw-toggle');
   let win = null;
   pop.hidden = false;
   pop.addEventListener('click', () => (win ? win.close() : open()));
@@ -33,28 +54,11 @@ export function initFocusPip(card) {
     doc.title = 'Focus timer';
     doc.documentElement.classList.add('pip-doc');
     for (const l of document.querySelectorAll('link[rel="stylesheet"]')) doc.head.append(el('link', { rel: 'stylesheet', href: l.href }));
-
-    const time = el('span', { class: 'pip-time', role: 'timer' });
-    const dial = el('button', { type: 'button', class: 'pip-dial' }, time);
-    doc.body.append(dial);
-    dial.addEventListener('click', () => srcToggle.click());
-
-    function mirror() {
-      const label = srcTime.getAttribute('aria-label') || '0h 00m 00s';
-      time.textContent = compact(label);
-      const running = card.classList.contains('running');
-      dial.classList.toggle('running', running);
-      dial.disabled = srcToggle.disabled;
-      dial.setAttribute('aria-label', `${label}. ${running ? 'Pause' : 'Start'} focus timer`);
-    }
-    const watch = new MutationObserver(mirror);
-    watch.observe(card, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'disabled', 'aria-label'] });
-    mirror();
-    dial.focus();
+    const stop = mountDial(card, doc.body);
 
     pop.textContent = 'Bring back';
     win.addEventListener('pagehide', () => {
-      watch.disconnect();
+      stop();
       win = null;
       pop.textContent = 'Pop out';
     });
