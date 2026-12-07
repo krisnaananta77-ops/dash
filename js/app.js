@@ -709,6 +709,14 @@ export async function init() {
   });
   // The borderless circle timer (desktop/dash-focus.pyw) registers dashfocus: on Windows; phones never see the button.
   $('dw-desk').hidden = !/Windows NT/.test(navigator.userAgent);
+  // Some Edge setups ignore the dashfocus: link without a word; if the page keeps focus, say where else to open it.
+  $('dw-desk').addEventListener('click', () => {
+    let left = false;
+    window.addEventListener('blur', () => { left = true; }, { once: true });
+    setTimeout(() => {
+      if (!left && document.hasFocus()) toast('Nothing opened? Open "Dash Focus timer" from the Start menu (run desktop\\dash-focus.pyw once first).');
+    }, 2500);
+  });
   termsPanel = initTerms($('terms-body'), {
     getConfig: () => state.config,
     add: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),

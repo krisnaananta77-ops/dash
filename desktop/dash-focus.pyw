@@ -444,13 +444,15 @@ class Circle:
         self.st = fresh_state()
 
 
+def quiet_python():
+    """pythonw.exe next to this Python: runs the circle without a console window."""
+    quiet = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    return quiet if os.path.exists(quiet) else sys.executable
+
+
 def register_link():
-    """Let Dash's "Desktop timer" button (href="dashfocus:open") start this file, without a console window."""
-    exe = sys.executable
-    quiet = os.path.join(os.path.dirname(exe), "pythonw.exe")
-    if os.path.exists(quiet):
-        exe = quiet
-    command = f'"{exe}" "{os.path.abspath(__file__)}"'
+    """Let Dash's "Desktop timer" button (href="dashfocus:open") start this file."""
+    command = f'"{quiet_python()}" "{os.path.abspath(__file__)}" "%1"'
     base = r"Software\Classes\dashfocus"
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as k:
         winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "URL:Dash Focus timer")
@@ -459,13 +461,36 @@ def register_link():
         winreg.SetValueEx(k, "", 0, winreg.REG_SZ, command)
 
 
+def add_start_menu():
+    """"Dash Focus timer" in the Start menu (search it, or right-click it > Pin to taskbar). Made once."""
+    folder = os.path.join(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs")
+    link = os.path.join(folder, "Dash Focus timer.lnk")
+    if os.path.exists(link):
+        return
+    icon = os.path.join(HOME, "dash.ico")
+    png = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icons", "icon-192.png")
+    os.makedirs(HOME, exist_ok=True)
+    Image.open(png).save(icon, sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    q = lambda v: v.replace("'", "''")  # noqa: E731  PowerShell single-quoted string
+    script = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{q(link)}'); "
+              f"$s.TargetPath = '{q(quiet_python())}'; $s.Arguments = '\"{q(os.path.abspath(__file__))}\"'; "
+              f"$s.IconLocation = '{q(icon)}'; $s.Description = 'Dash Focus timer'; $s.Save()")
+    import subprocess
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                   creationflags=subprocess.CREATE_NO_WINDOW, timeout=20, check=False)
+
+
 if __name__ == "__main__":
+    if sys.stderr is None:  # pythonw has no console: keep errors in a file instead of losing them
+        os.makedirs(HOME, exist_ok=True)
+        sys.stderr = open(os.path.join(HOME, "errors.log"), "a", encoding="utf-8", buffering=1)
     # One circle only: a second start (double-click or the Dash button) just ends.
     _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "DashFocusTimerCircle")
     if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
         sys.exit(0)
-    try:
-        register_link()
-    except OSError:
-        pass
+    for setup in (register_link, add_start_menu):
+        try:
+            setup()
+        except Exception:  # a missing shortcut must never stop the timer
+            pass
     Circle().root.mainloop()
