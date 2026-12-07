@@ -866,12 +866,17 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .dw-empty[hidden] { display: none; }
 .dw-for[hidden] { display: none; }
 
-/* floating Focus timer (js/focus-pip.js): Pop out button and the mini window */
+/* floating Focus timer (js/focus-pip.js): Pop out button and the one-circle mini window */
 .dw-pop[hidden] { display: none; }
 .dw-pop { margin-left: auto; }
-html.pip-doc, html.pip-doc body { height: 100%; margin: 0; background: #070708; }
-.glow.pip { box-sizing: border-box; min-height: 100%; padding: 18px 20px; border: 0; border-radius: 0; box-shadow: none; }
-.pip .dw-toggle { top: 14px; right: 14px; width: 48px; height: 48px; }
-.pip-for { position: relative; z-index: 1; margin: 4px 60px 0 0; font-size: .95rem; color: rgba(255, 255, 255, .78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pip .dw-time { margin-top: auto; font-size: clamp(2rem, 13vw, 3rem); }
-.pip .dw-actions { margin-top: 12px; }
+html.pip-doc, html.pip-doc body { height: 100%; margin: 0; overflow: hidden; background: #070708; }
+html.pip-doc body { display: grid; place-items: center; }
+.pip-dial {
+  display: grid; place-items: center; width: min(88vw, 88vh); aspect-ratio: 1; padding: 0; border-radius: 50%; cursor: pointer;
+  font: inherit; color: rgba(255, 255, 255, .55); background: radial-gradient(circle at 50% 35%, #1b202a, #070708 70%);
+  border: 2px solid rgba(255, 255, 255, .14); transition: border-color .3s, color .3s;
+}
+.pip-dial.running { color: #fff; border-color: #bfe6f6; box-shadow: 0 0 18px rgba(191, 230, 246, .25); }
+.pip-dial:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+.pip-dial:disabled { cursor: default; }
+.pip-time { font-size: min(17vw, 17vh); font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
