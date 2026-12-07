@@ -866,17 +866,6 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .dw-empty[hidden] { display: none; }
 .dw-for[hidden] { display: none; }
 
-/* floating Focus timer (js/focus-pip.js): Pop out button and the one-circle mini window */
-.dw-pop[hidden] { display: none; }
-.dw-pop { margin-left: auto; }
-html.pip-doc, html.pip-doc body { height: 100%; margin: 0; overflow: hidden; background: #070708; }
-html.pip-doc body { display: grid; place-items: center; }
-.pip-dial {
-  display: grid; place-items: center; width: min(88vw, 88vh); aspect-ratio: 1; padding: 0; border-radius: 50%; cursor: pointer;
-  font: inherit; color: rgba(255, 255, 255, .55); background: radial-gradient(circle at 50% 35%, #1b202a, #070708 70%);
-  border: 2px solid rgba(255, 255, 255, .14); transition: border-color .3s, color .3s;
-}
-.pip-dial.running { color: #fff; border-color: #bfe6f6; box-shadow: 0 0 18px rgba(191, 230, 246, .25); }
-.pip-dial:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
-.pip-dial:disabled { cursor: default; }
-.pip-time { font-size: min(17vw, 17vh); font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* "Desktop timer": opens the circle app (desktop/dash-focus.pyw) through the dashfocus: link */
+.dw-desk { margin-left: auto; display: inline-flex; align-items: center; text-decoration: none; }
+.dw-desk[hidden] { display: none; }

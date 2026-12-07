@@ -1,6 +1,9 @@
-"""Dash Focus timer: a borderless, always-on-top circle on the Windows desktop.
+r"""Dash Focus timer: a borderless, always-on-top circle on the Windows desktop.
 
-Double-click this file to run it (Python 3 with tkinter; no packages to install).
+Double-click this file to run it once (Python 3 with tkinter and Pillow: py -m pip install pillow).
+From then on the "Desktop timer" button on Dash's Focus timer card opens it: the first run registers the
+dashfocus: link for this Windows user (HKCU\Software\Classes\dashfocus; delete that key to undo).
+Only one circle runs at a time.
 - Click the circle to start or pause.  Drag it to move it.  Right-click for the menu.
 - It is the same timer as the Focus timer card in Dash: sign in once (menu > Sign in, email code)
   and it syncs through Supabase like the phone and the browser.  Save time stays on the dashboard.
@@ -8,8 +11,10 @@ Double-click this file to run it (Python 3 with tkinter; no packages to install)
 The timer state matches js/overview.js: {date, secs, since, target}, where `since` and the clock are
 "Jakarta seconds" (Unix time + 7 h, the same number nowSecs() gives in the browser).
 """
+import ctypes
 import json
 import os
+import sys
 import threading
 import time
 import tkinter as tk
@@ -17,7 +22,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+import winreg
+from ctypes import wintypes
 from tkinter import messagebox, simpledialog
+
+from PIL import Image, ImageDraw, ImageFont
 
 SITE = "https://krisnaananta77-ops.github.io/dash/"
 SUPABASE_URL = "https://wqyrnwytqlturixalhcb.supabase.co"  # public, same as js/cloud-config.js
@@ -25,13 +34,13 @@ ANON_KEY = "sb_publishable_g-XYRzyINIil7LlFnYnBkg_8i5nfjDS"  # public; row level
 JAKARTA = 7 * 3600
 POLL_SECS = 10
 
-SIZE = 96
-KEY = "#010203"  # painted see-through
-FILL = "#0c0f14"
-RING_IDLE = "#3a3f47"
-RING_RUN = "#bfe6f6"
-TEXT_IDLE = "#8a9099"
-TEXT_RUN = "#ffffff"
+SIZE = 64  # diameter in screen points; scaled up for the display's DPI so it stays sharp
+FILL = (12, 15, 20, 255)
+RING_IDLE = (70, 76, 86, 255)
+RING_RUN = (191, 230, 246, 255)
+TEXT_IDLE = (138, 144, 153, 255)
+TEXT_RUN = (255, 255, 255, 255)
+FONTS = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
 
 HOME = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "DashFocus")
 SESSION_FILE = os.path.join(HOME, "session.json")
@@ -163,6 +172,110 @@ class Cloud:
                   prefer="resolution=merge-duplicates,return=minimal")
 
 
+# ------------------------------------------------------------------ drawing: antialiased circle on a per-pixel-alpha window
+
+user32 = ctypes.windll.user32
+gdi32 = ctypes.windll.gdi32
+
+
+class BLENDFUNCTION(ctypes.Structure):
+    _fields_ = [("BlendOp", ctypes.c_ubyte), ("BlendFlags", ctypes.c_ubyte),
+                ("SourceConstantAlpha", ctypes.c_ubyte), ("AlphaFormat", ctypes.c_ubyte)]
+
+
+class BITMAPINFOHEADER(ctypes.Structure):
+    _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
+                ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+
+
+user32.GetDC.restype = wintypes.HDC
+user32.GetDC.argtypes = [wintypes.HWND]
+user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+user32.GetAncestor.restype = wintypes.HWND
+user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+user32.UpdateLayeredWindow.argtypes = [wintypes.HWND, wintypes.HDC, ctypes.c_void_p, ctypes.POINTER(wintypes.SIZE),
+                                       wintypes.HDC, ctypes.POINTER(wintypes.POINT), wintypes.DWORD,
+                                       ctypes.POINTER(BLENDFUNCTION), wintypes.DWORD]
+gdi32.CreateCompatibleDC.restype = wintypes.HDC
+gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
+gdi32.CreateDIBSection.restype = wintypes.HBITMAP
+gdi32.CreateDIBSection.argtypes = [wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p),
+                                   wintypes.HANDLE, wintypes.DWORD]
+gdi32.SelectObject.restype = wintypes.HGDIOBJ
+gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+gdi32.DeleteDC.argtypes = [wintypes.HDC]
+
+
+def dpi_scale():
+    """Draw in real screen pixels (not blurred by Windows scaling) and return pixels per point."""
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except (AttributeError, OSError):
+        pass
+    try:
+        return user32.GetDpiForSystem() / 96
+    except AttributeError:
+        return 1.0
+
+
+def make_layered(hwnd):
+    GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TOOLWINDOW = -20, 0x80000, 0x80
+    style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TOOLWINDOW)
+
+
+def blit(hwnd, img):
+    """Show an RGBA image as the whole window, with its alpha (UpdateLayeredWindow)."""
+    w, h = img.size
+    data = img.convert("RGBa").tobytes("raw", "BGRa")  # premultiplied, as Windows wants it
+    screen = user32.GetDC(None)
+    mem = gdi32.CreateCompatibleDC(screen)
+    header = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
+    bits = ctypes.c_void_p()
+    bmp = gdi32.CreateDIBSection(mem, ctypes.byref(header), 0, ctypes.byref(bits), None, 0)
+    ctypes.memmove(bits, data, len(data))
+    old = gdi32.SelectObject(mem, bmp)
+    user32.UpdateLayeredWindow(hwnd, screen, None, ctypes.byref(wintypes.SIZE(w, h)), mem,
+                               ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(BLENDFUNCTION(0, 0, 255, 1)), 2)
+    gdi32.SelectObject(mem, old)
+    gdi32.DeleteObject(bmp)
+    gdi32.DeleteDC(mem)
+    user32.ReleaseDC(None, screen)
+
+
+_fonts = {}
+
+
+def font(name, size):
+    key = (name, size)
+    if key not in _fonts:
+        try:
+            _fonts[key] = ImageFont.truetype(os.path.join(FONTS, name), size)
+        except OSError:
+            _fonts[key] = ImageFont.truetype(os.path.join(FONTS, "segoeui.ttf"), size)
+    return _fonts[key]
+
+
+def render(px, scale, text, running, small=False):
+    ss = 4  # draw the circle 4x bigger, then shrink: smooth edge
+    big = Image.new("RGBA", (px * ss, px * ss), (0, 0, 0, 0))
+    ring = max(1, round(1.25 * scale)) * ss
+    inset = ss  # one pixel of room for the antialiased edge
+    ImageDraw.Draw(big).ellipse((inset, inset, px * ss - inset - 1, px * ss - inset - 1), fill=FILL,
+                                outline=RING_RUN if running else RING_IDLE, width=ring)
+    img = big.resize((px, px), Image.LANCZOS)
+    size = round(px * (0.15 if small else 0.2 if len(text) > 5 else 0.25))
+    ImageDraw.Draw(img).text((px / 2, px / 2), text, font=font("segoeui.ttf" if small else "segoeuil.ttf", size),
+                             fill=TEXT_RUN if running else TEXT_IDLE, anchor="mm")
+    return img
+
+
 # ------------------------------------------------------------------ the circle
 
 class Circle:
@@ -173,37 +286,36 @@ class Circle:
         self.local_change = 0.0  # when this window last changed the timer; a pull right after it is ignored
         self.note = ""
 
+        self.scale = dpi_scale()
+        self.px = round(SIZE * self.scale)
         self.root = root = tk.Tk()
         root.title("Dash Focus timer")
         root.overrideredirect(True)
         root.attributes("-topmost", True)
-        root.attributes("-transparentcolor", KEY)
-        root.configure(bg=KEY)
         x, y = self.start_position()
-        root.geometry(f"{SIZE}x{SIZE}+{x}+{y}")
+        root.geometry(f"{self.px}x{self.px}+{x}+{y}")
+        root.update_idletasks()
+        self.hwnd = user32.GetAncestor(root.winfo_id(), 2)  # GA_ROOT: the real top-level window
+        make_layered(self.hwnd)
 
-        self.cv = cv = tk.Canvas(root, width=SIZE, height=SIZE, bg=KEY, highlightthickness=0, bd=0)
-        cv.pack()
-        self.ring = cv.create_oval(2, 2, SIZE - 2, SIZE - 2, fill=FILL, outline=RING_IDLE, width=2)
-        self.text = cv.create_text(SIZE / 2, SIZE / 2, text="00:00", fill=TEXT_IDLE, font=("Segoe UI Light", 17))
-
-        cv.bind("<ButtonPress-1>", self.press)
-        cv.bind("<B1-Motion>", self.drag)
-        cv.bind("<ButtonRelease-1>", self.release)
-        cv.bind("<Button-3>", self.menu)
+        root.bind("<ButtonPress-1>", self.press)
+        root.bind("<B1-Motion>", self.drag)
+        root.bind("<ButtonRelease-1>", self.release)
+        root.bind("<Button-3>", self.menu)
         self.drag_from = None
         self.moved = False
+        self.shown = None
 
-        self.paint()
+        self.tick()
         self.pull_loop()
 
     # --- position
     def start_position(self):
         p = read_json(POS_FILE)
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        if p and 0 <= p.get("x", -1) <= sw - SIZE and 0 <= p.get("y", -1) <= sh - SIZE:
+        if p and 0 <= p.get("x", -1) <= sw - self.px and 0 <= p.get("y", -1) <= sh - self.px:
             return p["x"], p["y"]
-        return sw - SIZE - 24, 24
+        return sw - self.px - round(24 * self.scale), round(24 * self.scale)
 
     def press(self, e):
         self.drag_from = (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y(), e.x_root, e.y_root)
@@ -238,14 +350,17 @@ class Circle:
         self.paint()
         self.push()
 
+    def tick(self):
+        self.paint()
+        self.root.after(1000 - int(time.time() * 1000) % 1000 + 5, self.tick)
+
     def paint(self):
         self.st = rollover(self.st)
         running = self.st.get("since") is not None
-        self.cv.itemconfigure(self.text, text=self.note or compact(elapsed(self.st)),
-                              fill=TEXT_RUN if running else TEXT_IDLE,
-                              font=("Segoe UI", 10) if self.note else ("Segoe UI Light", 17))
-        self.cv.itemconfigure(self.ring, outline=RING_RUN if running else RING_IDLE)
-        self.root.after(1000 - int(time.time() * 1000) % 1000 + 5, self.paint)
+        look = (self.note or compact(elapsed(self.st)), running, bool(self.note))
+        if look != self.shown:  # redraw only when something visible changed
+            self.shown = look
+            blit(self.hwnd, render(self.px, self.scale, *look))
 
     # --- sync (network work runs off the UI thread)
     def push(self):
@@ -285,6 +400,7 @@ class Circle:
 
     def set_note(self, note):
         self.note = note
+        self.paint()
 
     # --- menu
     def menu(self, e):
@@ -328,5 +444,28 @@ class Circle:
         self.st = fresh_state()
 
 
+def register_link():
+    """Let Dash's "Desktop timer" button (href="dashfocus:open") start this file, without a console window."""
+    exe = sys.executable
+    quiet = os.path.join(os.path.dirname(exe), "pythonw.exe")
+    if os.path.exists(quiet):
+        exe = quiet
+    command = f'"{exe}" "{os.path.abspath(__file__)}"'
+    base = r"Software\Classes\dashfocus"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as k:
+        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "URL:Dash Focus timer")
+        winreg.SetValueEx(k, "URL Protocol", 0, winreg.REG_SZ, "")
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\shell\open\command") as k:
+        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, command)
+
+
 if __name__ == "__main__":
+    # One circle only: a second start (double-click or the Dash button) just ends.
+    _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "DashFocusTimerCircle")
+    if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        sys.exit(0)
+    try:
+        register_link()
+    except OSError:
+        pass
     Circle().root.mainloop()

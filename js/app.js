@@ -15,7 +15,6 @@ import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js
 import { initPlanner } from './planner.js';
 import { initTerms } from './terms.js';
 import { renderDayline, renderCatCards, renderTimeline, initDeepWork, fmtHMS } from './overview.js';
-import { initFocusPip } from './focus-pip.js';
 
 const PAGE = 50;
 const params = new URLSearchParams(location.search);
@@ -708,7 +707,8 @@ export async function init() {
       quickAdd.fromTimer({ minutes: Math.min(minutes, 1440), time: fmtHMS(secs), label: deepWork.label(target), target });
     },
   });
-  initFocusPip($('deep-work'));
+  // The borderless circle timer (desktop/dash-focus.pyw) registers dashfocus: on Windows; phones never see the button.
+  $('dw-desk').hidden = !/Windows NT/.test(navigator.userAgent);
   termsPanel = initTerms($('terms-body'), {
     getConfig: () => state.config,
     add: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
