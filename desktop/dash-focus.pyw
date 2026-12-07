@@ -14,6 +14,7 @@ import threading
 import time
 import tkinter as tk
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from tkinter import messagebox, simpledialog
@@ -134,8 +135,16 @@ class Cloud:
     def send_code(self, email):
         self.call("/auth/v1/otp", "POST", {"email": email, "create_user": True}, auth=False)
 
-    def verify(self, email, code):
-        self.keep(self.call("/auth/v1/verify", "POST", {"type": "email", "email": email, "token": code}, auth=False))
+    def verify(self, email, answer):
+        """answer is the 6-digit code, or the sign-in link from the email (copied, not opened)."""
+        link = urllib.parse.urlparse(answer)
+        token = urllib.parse.parse_qs(link.query).get("token", [""])[0]
+        if token:
+            kind = urllib.parse.parse_qs(link.query).get("type", ["magiclink"])[0]
+            body = {"type": kind, "token_hash": token}
+        else:
+            body = {"type": "email", "email": email, "token": answer}
+        self.keep(self.call("/auth/v1/verify", "POST", body, auth=False))
 
     def sign_out(self):
         self.session = None
@@ -298,13 +307,18 @@ class Circle:
         except (urllib.error.URLError, OSError) as err:
             messagebox.showerror("Sign in", f"Could not send the code: {err}", parent=self.root)
             return
-        code = simpledialog.askstring("Sign in", f"Code from the email sent to {email.strip()}:", parent=self.root)
+        code = simpledialog.askstring(
+            "Sign in",
+            f"Email sent to {email.strip()}.\n\n"
+            "Right-click the sign-in link in it, choose Copy link,\n"
+            "and paste it here (do not open it). A 6-digit code works too.",
+            parent=self.root)
         if not code:
             return
         try:
             self.cloud.verify(email.strip(), code.strip())
         except (urllib.error.URLError, OSError) as err:
-            messagebox.showerror("Sign in", f"That code did not work: {err}", parent=self.root)
+            messagebox.showerror("Sign in", f"That link or code did not work (a link works once, and only if it was not opened): {err}", parent=self.root)
             return
         self.local_change = 0
         threading.Thread(target=self._pull, daemon=True).start()
