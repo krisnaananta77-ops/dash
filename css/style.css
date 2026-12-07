@@ -865,3 +865,13 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .dw-empty { display: inline-flex; align-items: center; text-decoration: none; margin: 4px 0 6px; }
 .dw-empty[hidden] { display: none; }
 .dw-for[hidden] { display: none; }
+
+/* floating Focus timer (js/focus-pip.js): Pop out button and the mini window */
+.dw-pop[hidden] { display: none; }
+.dw-pop { margin-left: auto; }
+html.pip-doc, html.pip-doc body { height: 100%; margin: 0; background: #070708; }
+.glow.pip { box-sizing: border-box; min-height: 100%; padding: 18px 20px; border: 0; border-radius: 0; box-shadow: none; }
+.pip .dw-toggle { top: 14px; right: 14px; width: 48px; height: 48px; }
+.pip-for { position: relative; z-index: 1; margin: 4px 60px 0 0; font-size: .95rem; color: rgba(255, 255, 255, .78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pip .dw-time { margin-top: auto; font-size: clamp(2rem, 13vw, 3rem); }
+.pip .dw-actions { margin-top: 12px; }
