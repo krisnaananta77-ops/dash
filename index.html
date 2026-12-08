@@ -13,11 +13,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=39">
+<link rel="stylesheet" href="css/style.css?v=40">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=39","./js/app.js":"./js/app.js?v=39","./js/charts.js":"./js/charts.js?v=39","./js/cloud-config.js":"./js/cloud-config.js?v=39","./js/cloud.js":"./js/cloud.js?v=39","./js/export.js":"./js/export.js?v=39","./js/overview.js":"./js/overview.js?v=39","./js/planner.js":"./js/planner.js?v=39","./js/store.js":"./js/store.js?v=39","./js/terms.js":"./js/terms.js?v=39","./js/ui.js":"./js/ui.js?v=39"}}</script>
-<script type="module" src="js/app.js?v=39"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=40","./js/app.js":"./js/app.js?v=40","./js/charts.js":"./js/charts.js?v=40","./js/cloud-config.js":"./js/cloud-config.js?v=40","./js/cloud.js":"./js/cloud.js?v=40","./js/dump.js":"./js/dump.js?v=40","./js/export.js":"./js/export.js?v=40","./js/overview.js":"./js/overview.js?v=40","./js/planner.js":"./js/planner.js?v=40","./js/store.js":"./js/store.js?v=40","./js/terms.js":"./js/terms.js?v=40","./js/ui.js":"./js/ui.js?v=40"}}</script>
+<script type="module" src="js/app.js?v=40"></script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
@@ -86,6 +86,19 @@
       <section class="glow g-study c-study lg" aria-labelledby="h-g-study"><h2 id="h-g-study">Study</h2><div class="glow-foot" data-cat="study"></div></section>
       <section class="glow g-career c-career lg" aria-labelledby="h-g-career"><h2 id="h-g-career">Career</h2><div class="glow-foot" data-cat="career"></div></section>
     </div>
+
+    <section class="card area-dump" id="brain-dump" aria-labelledby="h-dump">
+      <div class="bd-head">
+        <h2 id="h-dump">Brain dump <span class="head-sub" id="bd-count">0/5</span></h2>
+        <form class="bd-form" id="bd-form" novalidate>
+          <label class="sr" for="bd-input">Add to brain dump</label>
+          <input id="bd-input" type="text" autocomplete="off" enterkeyhint="done" aria-describedby="bd-err">
+          <button type="submit" class="btn bd-add" id="bd-add" aria-label="Add to brain dump"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+        </form>
+      </div>
+      <p class="err bd-err" id="bd-err" aria-live="polite"></p>
+      <ul class="bd-list" id="bd-list" aria-label="Brain dump"></ul>
+    </section>
 
     <section class="card area-timeline lg" aria-labelledby="h-timeline">
       <div class="card-head">

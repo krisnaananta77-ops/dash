@@ -1216,6 +1216,21 @@ t('targets: personal Study/Career targets layer on the config, sync inside terms
   assert.ok(S.setTarget(null, 'exercise', 30).error);
   assert.ok(!('targets' in S.normalizeTerms({ targets: { study: -1, career: 'x', exercise: 30 } })), 'junk targets dropped');
 });
+t('brain dump: holds at most 5 short items, trims text, refuses junk, undo puts an item back in place', () => {
+  let d = [];
+  for (const [i, w] of ['call bank', '  buy   pens ', 'fix bike', 'email prof', 'tidy desk'].entries()) d = S.addDump(d, w, `id${i}aa`).dump;
+  assert.equal(d.length, 5);
+  assert.equal(d[1].text, 'buy pens');
+  assert.ok(S.addDump(d, 'one more', 'id9aa').error, 'full at 5');
+  assert.ok(S.addDump([], '   ', 'idxaa').error);
+  assert.ok(S.addDump([], 'x'.repeat(81), 'idxaa').error);
+  assert.ok(S.addDump(d.slice(0, 1), 'dup id', 'id0aa').error);
+  const r = S.removeDump(d, 'id1aa').dump;
+  assert.deepEqual(r.map((x) => x.id), ['id0aa', 'id2aa', 'id3aa', 'id4aa']);
+  assert.deepEqual(S.restoreDump(r, d[1], 1).dump.map((x) => x.id), ['id0aa', 'id1aa', 'id2aa', 'id3aa', 'id4aa']);
+  assert.deepEqual(S.normalizeDump([{ id: 'BAD', text: 'a' }, { id: 'okid', text: '' }, 'x', { id: 'good1', text: ' hi ' }]), [{ id: 'good1', text: 'hi' }]);
+  assert.equal(S.normalizeDump(Array.from({ length: 9 }, (_, i) => ({ id: `abcd${i}`, text: 't' }))).length, 5);
+});
 t('Today and Progress say the week change the same way, in hours', async () => {
   const U = await import('../js/ui.js');
   // the dashboard counts Study and Career only; the 75 min of Exercise this week stays out

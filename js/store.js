@@ -1062,3 +1062,44 @@ export function configAccepting(config, e) {
   }
   return config;
 }
+
+// ---------------------------------------------------------------- brain dump
+// A short list of small, non-urgent things to do some time, shown on Today. At most DUMP_MAX items.
+// Synced inside user_state.planner as `dump`. dump = [{id, text}]
+
+export const DUMP_MAX = 5;
+export const DUMP_TEXT_MAX = 80;
+const DUMP_ID = /^[a-z0-9]{4,24}$/;
+
+export function normalizeDump(d) {
+  const out = [];
+  const seen = new Set();
+  for (const x of Array.isArray(d) ? d : []) {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !DUMP_ID.test(x.id) || seen.has(x.id)) continue;
+    const text = typeof x.text === 'string' ? cleanName(x.text) : '';
+    if (!text || text.length > DUMP_TEXT_MAX) continue;
+    seen.add(x.id);
+    out.push({ id: x.id, text });
+  }
+  return out.slice(0, DUMP_MAX);
+}
+
+/** id: a fresh id from the caller (store.js reads no clock or randomness). Returns {dump}|{error}. */
+export function addDump(dump, text, id) {
+  const list = normalizeDump(dump);
+  const t = cleanName(text ?? '');
+  if (!t) return { error: 'Type something first.' };
+  if (t.length > DUMP_TEXT_MAX) return { error: `Keep it to ${DUMP_TEXT_MAX} characters.` };
+  if (list.length >= DUMP_MAX) return { error: `The list holds ${DUMP_MAX}. Clear one first.` };
+  if (!DUMP_ID.test(id) || list.some((x) => x.id === id)) return { error: 'Could not add it. Try again.' };
+  return { dump: [...list, { id, text: t }] };
+}
+
+/** Remove by id; at = index to put an item back (Undo). */
+export function removeDump(dump, id) { return { dump: normalizeDump(dump).filter((x) => x.id !== id) }; }
+export function restoreDump(dump, item, at) {
+  const list = normalizeDump(dump).filter((x) => x.id !== item.id);
+  if (list.length >= DUMP_MAX) return { error: `The list holds ${DUMP_MAX}. Clear one first.` };
+  list.splice(Math.max(0, Math.min(at, list.length)), 0, item);
+  return { dump: normalizeDump(list) };
+}

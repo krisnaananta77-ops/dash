@@ -50,6 +50,7 @@ flowchart TB
     PL["planner.js<br/>Plan: daily tasks, weekly goals"]
     UI["ui.js<br/>Progress + Input: save sheet, history table,<br/>streaks, toasts, dialogs"]
     TR["terms.js<br/>Input > Study & CV lists"]
+    BD["dump.js<br/>Today: brain dump bar (max 5)"]
     AC["account.js<br/>Sync card"]
     CH["charts.js<br/>week chart, heatmap (Chart.js)"]
     EX["export.js<br/>CSV / XLSX (SheetJS)"]
@@ -58,9 +59,9 @@ flowchart TB
   LS[("localStorage")]
 
   APP --> STORE
-  APP --> OV & PL & UI & TR & AC & CH & EX
+  APP --> OV & PL & UI & TR & BD & AC & CH & EX
   APP --> CLOUD
-  OV & PL & UI & TR --> LS
+  OV & PL & UI & TR & BD --> LS
   CLOUD --> LS
 ```
 
@@ -71,6 +72,7 @@ flowchart TB
 | `overview.js` | Today view and the Focus timer; the pencil on Study/Career opens the daily target sheet | `dp.deep.v1` (timer) |
 | `planner.js` | Plan view | `dp.plan.v1` |
 | `terms.js` | Add/remove Study subjects and Career/CV activities | writes through `app.js` |
+| `dump.js` | Brain dump bar on Today: up to 5 small non-urgent things; tick to clear, Undo | `dp.dump.v1` |
 | `ui.js` | Shared widgets (`el`, toasts, dialogs), the save sheet and history | `dp.last.v1` |
 | `cloud.js` | Sign-in, outbox, pull/push to Supabase | `dp.auth.v1`, `dp.cloud.v1.<uid>`, `dp.outbox.v1.<uid>` |
 | `sw.js` | Offline shell. Own files network-first (4 s), cdnjs cache-first | cache `dp-vNN` |
@@ -84,6 +86,7 @@ flowchart TB
 | Time entries (minutes logged) | `dp.pending.v1` (signed out) or the cloud cache | `entries` (one row per entry, soft delete) | Save sheet, history edits |
 | Plan (tasks, weekly goals) | `dp.plan.v1` | `user_state.planner` | Plan view |
 | Personal lists + **daily targets** | `dp.terms.v1` | inside `user_state.planner.terms` | Input > Study & CV, the pencil on Study/Career cards |
+| Brain dump (max 5 items) | `dp.dump.v1` | inside `user_state.planner.dump` | Brain dump bar on Today |
 | Focus timer `{date, secs, since, target}` | `dp.deep.v1` | `user_state.deep` | Focus timer card, desktop circle |
 | Shared defaults (targets, subjects, aliases) | fetched `data/config.json` | none | edit the repo file |
 
@@ -107,7 +110,7 @@ sequenceDiagram
 ```
 
 - **Entries** merge row by row. Two devices can add entries at the same time with no loss.
-- **user_state** (plan, terms, targets, timer) is one row per person. **The last writer wins** for the whole row.
+- **user_state** (plan, terms, targets, brain dump, timer) is one row per person. **The last writer wins** for the whole row.
 - Sync runs on load, every 20 s while the tab is visible, and in full when the app comes back to the front.
 - Signed out: entries stay in `dp.pending.v1`. On first sign-in they are uploaded to the account.
 

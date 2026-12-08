@@ -2,7 +2,7 @@
 import {
   DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
   heatCells, progressSummary, timeByItem, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
-  mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms,
+  mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms, normalizeDump,
 } from './store.js';
 import {
   renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
@@ -14,6 +14,7 @@ import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
 import { initTerms } from './terms.js';
+import { initDump } from './dump.js';
 import { renderDayline, renderCatCards, renderTimeline, initDeepWork, initTargetEdit, fmtHMS } from './overview.js';
 
 const PAGE = 50;
@@ -32,6 +33,8 @@ export const DEEP_KEY = testMode ? 'dp.deep.test.v1' : 'dp.deep.v1';
 export const PLAN_KEY = testMode ? 'dp.plan.test.v1' : 'dp.plan.v1';
 // Personal Study subjects / Career activities (store.js normalizeTerms). Synced inside the planner state.
 export const TERMS_KEY = testMode ? 'dp.terms.test.v1' : 'dp.terms.v1';
+// Brain dump list on Today (store.js normalizeDump). Synced inside the planner state as `dump`.
+export const DUMP_KEY = testMode ? 'dp.dump.test.v1' : 'dp.dump.v1';
 
 const $ = (id) => document.getElementById(id);
 const clock = () => nowOverride || jakartaNow();
@@ -49,6 +52,7 @@ let quickAdd = null;
 let planner = null;
 let deepWork = null;
 let termsPanel = null;
+let dumpBar = null;
 let cloud = null;
 let servedOffline = false;
 // Sign-in form state for the Sync card.
@@ -153,6 +157,7 @@ function loadLast() {
 // ---------------------------------------------------------------- personal subjects and activities
 
 let baseConfig = null; // data/config.json (or the defaults) before this person's terms are layered on
+const loadDump = () => { try { return normalizeDump(JSON.parse(store.get(DUMP_KEY) || '[]')); } catch { return []; } };
 const loadTerms = () => { try { return normalizeTerms(JSON.parse(store.get(TERMS_KEY) || 'null')); } catch { return normalizeTerms(null); } };
 function applyTerms() {
   if (!baseConfig) baseConfig = state.config;
@@ -657,18 +662,20 @@ export async function init() {
       // Personal terms ride inside the planner object, so no new column is needed in user_state.
       getState: () => {
         const p = JSON.parse(store.get(PLAN_KEY) || 'null') || { version: 1, days: {}, weeks: {} };
-        return { planner: { ...p, terms: loadTerms() }, deep: JSON.parse(store.get(DEEP_KEY) || 'null') };
+        return { planner: { ...p, terms: loadTerms(), dump: loadDump() }, deep: JSON.parse(store.get(DEEP_KEY) || 'null') };
       },
       setState({ planner: p, deep: d }) {
         if (p) {
-          const { terms, ...plan } = p;
+          const { terms, dump, ...plan } = p;
           store.set(PLAN_KEY, JSON.stringify(plan));
           if (terms) store.set(TERMS_KEY, JSON.stringify(normalizeTerms(terms)));
+          if (dump) store.set(DUMP_KEY, JSON.stringify(normalizeDump(dump)));
         }
         if (d) store.set(DEEP_KEY, JSON.stringify(d));
         applyTerms();
         quickAdd?.refresh();
         termsPanel?.render();
+        dumpBar?.reload();
         planner?.reload();
         deepWork?.reload();
       },
@@ -704,6 +711,7 @@ export async function init() {
       return r;
     },
   });
+  dumpBar = initDump($('brain-dump'), { key: DUMP_KEY, store: syncedStore });
   planner = initPlanner($('planning'), {
     key: PLAN_KEY, store: syncedStore, getToday: () => clock().date, getConfig: () => state.config,
     getEntries: () => combine(state.committed, state.pending), onError: (m) => toast(m, 'error'),
