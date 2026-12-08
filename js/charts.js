@@ -18,23 +18,6 @@ function weekTable(report) {
 }
 
 /** report = weekReport(...). Redraws in place; falls back to a table without Chart.js. */
-// Vertical glow: full colour at the top of each bar, fading toward the base.
-function glowFill(hex) {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const rgba = (a) => `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-  return (ctx) => {
-    const { chartArea, ctx: g } = ctx.chart;
-    if (!chartArea) return hex;
-    const grad = g.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
-    grad.addColorStop(0, rgba(0.4));
-    grad.addColorStop(0.55, rgba(0.85));
-    grad.addColorStop(1, rgba(1));
-    return grad;
-  };
-}
-
 export function renderWeekChart(canvas, report, dailyTarget) {
   wrapRef = canvas.parentElement || wrapRef;
   const wrap = wrapRef;
@@ -51,7 +34,7 @@ export function renderWeekChart(canvas, report, dailyTarget) {
   const labels = report.days.map((d, i) => WEEKDAY_NAMES[i]);
   const datasets = UI_CATS.map((c) => ({
     type: 'bar', label: CAT_LABEL[c], data: report.days.map((d) => d.totals[c]),
-    backgroundColor: glowFill(colors[c]), borderWidth: 0, borderRadius: 8, borderSkipped: false, stack: 'min',
+    backgroundColor: colors[c], borderWidth: 0, borderRadius: 4, borderSkipped: false, stack: 'min',
   }));
   datasets.push({
     type: 'line', label: `Daily target (${fmtHM(dailyTarget)})`, data: labels.map(() => dailyTarget),

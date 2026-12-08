@@ -13,14 +13,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=42">
+<link rel="stylesheet" href="css/style.css?v=43">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=42","./js/alert.js":"./js/alert.js?v=42","./js/app.js":"./js/app.js?v=42","./js/charts.js":"./js/charts.js?v=42","./js/cloud-config.js":"./js/cloud-config.js?v=42","./js/cloud.js":"./js/cloud.js?v=42","./js/dump.js":"./js/dump.js?v=42","./js/export.js":"./js/export.js?v=42","./js/overview.js":"./js/overview.js?v=42","./js/planner.js":"./js/planner.js?v=42","./js/store.js":"./js/store.js?v=42","./js/terms.js":"./js/terms.js?v=42","./js/ui.js":"./js/ui.js?v=42"}}</script>
-<script type="module" src="js/app.js?v=42"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=43","./js/alert.js":"./js/alert.js?v=43","./js/app.js":"./js/app.js?v=43","./js/charts.js":"./js/charts.js?v=43","./js/cloud-config.js":"./js/cloud-config.js?v=43","./js/cloud.js":"./js/cloud.js?v=43","./js/dump.js":"./js/dump.js?v=43","./js/export.js":"./js/export.js?v=43","./js/overview.js":"./js/overview.js?v=43","./js/planner.js":"./js/planner.js?v=43","./js/store.js":"./js/store.js?v=43","./js/terms.js":"./js/terms.js?v=43","./js/ui.js":"./js/ui.js?v=43"}}</script>
+<script type="module" src="js/app.js?v=43"></script>
 </head>
 <body>
-<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
 <a class="skip" href="#deep-work">Skip to focus timer</a>
 
 <header class="top">
@@ -111,12 +110,8 @@
     <section class="card area-chart lg" aria-labelledby="h-chart">
       <div class="card-head">
         <h2 id="h-chart">This week</h2>
-        <div class="wk-badges">
-          <span class="pill-note dark" id="week-total">Total: 0 min</span>
-          <span class="pill-note trend" id="week-trend" hidden></span>
-        </div>
+        <p class="wk-sum"><span id="week-total">Total 0 min</span><span class="hide-empty" id="week-peak" hidden></span><span class="wk-trend" id="week-trend" hidden></span></p>
       </div>
-      <span class="pill-note light hide-empty" id="week-peak" hidden>Peak: Mon</span>
       <div class="chart-wrap hide-empty" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
       <p class="wk-empty only-empty muted">The chart fills in once you add time.</p>
       <div class="wk-foot hide-empty" id="week-foot"></div>
@@ -218,7 +213,7 @@
         <ul class="by-list" id="by-item"></ul>
       </section>
       <section class="card area-heat" aria-labelledby="h-heat">
-        <h2 id="h-heat">Last 12 Weeks Learning Progress</h2>
+        <h2 id="h-heat">Last 12 weeks</h2>
         <div id="heatmap"></div>
       </section>
     </div>

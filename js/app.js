@@ -6,7 +6,6 @@ import {
 } from './store.js';
 import {
   renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
-  initGlassHover,
 } from './ui.js';
 import { createCloud } from './cloud.js';
 import { renderAccount } from './account.js';
@@ -315,10 +314,10 @@ export function render() {
   const targetSum = config.targets.study + config.targets.career;
   renderHeatmap($('heatmap'), heatCells(tracked, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
-  $('week-total').textContent = `Total: ${fmtHM(week.totals.total)}`;
+  $('week-total').textContent = `Total ${fmtHM(week.totals.total)}`;
   const peak = week.days.reduce((a, d) => (d.totals.total > (a ? a.totals.total : 0) ? d : a), null);
   $('week-peak').hidden = !peak;
-  if (peak) $('week-peak').textContent = `Peak: ${prettyDate(peak.date).split(' ')[0]}`;
+  if (peak) $('week-peak').textContent = `Peak ${prettyDate(peak.date).split(' ')[0]}`;
 
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
@@ -759,7 +758,6 @@ export async function init() {
   });
   bindInputSwitch();
   setupTabs();
-  initGlassHover();
   render();
   // Stagger index per view (capped), so a tab's first card never waits behind the other tabs' cards.
   document.querySelectorAll('.view').forEach((v) => v.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 5)))));

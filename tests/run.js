@@ -1144,14 +1144,13 @@ t('index.html wires manifest, theme colours, icons, viewport-fit and the app reg
   assert.ok(!/(?:href|src)="\//.test(h), 'no root-absolute URLs');
   assert.ok(readFileSync(join(ROOT, 'js', 'app.js'), 'utf8').includes("navigator.serviceWorker.register('./sw.js')"));
 });
-t('css: reduced motion block disables transitions, animations and blobs; fallback and safe areas exist', () => {
+t('css: reduced motion block disables transitions, animations; fallback and safe areas exist', () => {
   const css = readFileSync(join(ROOT, 'css', 'style.css'), 'utf8');
   const i = css.indexOf('@media (prefers-reduced-motion: reduce)');
   assert.ok(i > 0, 'reduce block');
   const block = css.slice(i);
   assert.match(block, /transition:\s*none\s*!important/);
   assert.match(block, /animation:\s*none\s*!important/);
-  assert.match(block, /\.bg\s*\{\s*display:\s*none/);
   assert.ok(css.includes('@supports not'));
   assert.ok(css.includes('-webkit-backdrop-filter: blur(20px) saturate(160%)'));
   assert.ok(css.includes('env(safe-area-inset-bottom)'));
