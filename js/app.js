@@ -15,6 +15,7 @@ import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js
 import { initPlanner } from './planner.js';
 import { initTerms } from './terms.js';
 import { initDump } from './dump.js';
+import { unlockSound, askNotify, sessionAlert } from './alert.js';
 import { renderDayline, renderCatCards, renderTimeline, initDeepWork, initTargetEdit, fmtHMS } from './overview.js';
 
 const PAGE = 50;
@@ -711,14 +712,29 @@ export async function init() {
       return r;
     },
   });
-  dumpBar = initDump($('brain-dump'), { key: DUMP_KEY, store: syncedStore });
+  dumpBar = initDump($('brain-dump'), {
+    key: DUMP_KEY, store: syncedStore,
+    // A brain dump item becomes a task in today's plan (Plan > Daily), so it shows in "Today's plan".
+    moveToToday({ text, category }) {
+      if (!planner) return null;
+      const day = clock().date;
+      const id = planner.addTask(day, { text, category });
+      return { undo: () => planner.removeTask(day, id) };
+    },
+  });
   planner = initPlanner($('planning'), {
     key: PLAN_KEY, store: syncedStore, getToday: () => clock().date, getConfig: () => state.config,
     getEntries: () => combine(state.committed, state.pending), onError: (m) => toast(m, 'error'),
     onChange: () => render(),
   });
   deepWork = initDeepWork($('deep-work'), {
-    key: DEEP_KEY, store: syncedStore, getConfig: () => state.config,
+    key: DEEP_KEY, store: syncedStore, local: store, getConfig: () => state.config,
+    onStartGesture: unlockSound,
+    onGoalPicked(m) { unlockSound(); if (m) askNotify(); },
+    onGoal({ minutes, label }) {
+      sessionAlert({ title: `${fmtHM(minutes)} focus session done`, body: `${label}. Open Dash to save it.` });
+      toast(`${fmtHM(minutes)} session done${label ? ` · ${label}` : ''}.`, 'ok', { label: 'Save time', ms: 15000, onClick: () => deepWork.save() });
+    },
     // "Save time" opens the save popup with the session filled in; the user adds a topic or note and saves it there.
     onSave({ secs, minutes, target }) {
       const sheet = $('save-sheet');

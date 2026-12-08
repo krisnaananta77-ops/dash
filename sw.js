@@ -1,9 +1,9 @@
 // Service worker: app shell works offline, data is network-first. Bump CACHE when the shell list changes.
 // All URLs are relative to this file so the app works under /dash/ (any project-site subpath).
-const CACHE = 'dp-v40';
+const CACHE = 'dp-v41';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/account.js', 'js/app.js', 'js/charts.js', 'js/cloud-config.js', 'js/cloud.js', 'js/dump.js', 'js/export.js', 'js/overview.js', 'js/planner.js', 'js/store.js', 'js/terms.js', 'js/ui.js',
+  'js/account.js', 'js/alert.js', 'js/app.js', 'js/charts.js', 'js/cloud-config.js', 'js/cloud.js', 'js/dump.js', 'js/export.js', 'js/overview.js', 'js/planner.js', 'js/store.js', 'js/terms.js', 'js/ui.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
 ];
 const SCOPE = new URL('./', self.location).href;
@@ -81,4 +81,15 @@ self.addEventListener('fetch', (event) => {
   if (SHELL_URLS.has(keyFor(url))) {
     event.respondWith(networkFirst(request, keyFor(url), { limit: NETWORK_TIMEOUT_MS }));
   }
+});
+
+// Tapping the focus session notification brings Dash to the front (or opens it).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = wins.find((w) => w.url.startsWith(SCOPE));
+    if (open) return open.focus();
+    return self.clients.openWindow(SCOPE);
+  })());
 });

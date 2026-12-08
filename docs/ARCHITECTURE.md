@@ -51,6 +51,7 @@ flowchart TB
     UI["ui.js<br/>Progress + Input: save sheet, history table,<br/>streaks, toasts, dialogs"]
     TR["terms.js<br/>Input > Study & CV lists"]
     BD["dump.js<br/>Today: brain dump bar (max 5)"]
+    AL["alert.js<br/>focus session chime, vibrate, notification"]
     AC["account.js<br/>Sync card"]
     CH["charts.js<br/>week chart, heatmap (Chart.js)"]
     EX["export.js<br/>CSV / XLSX (SheetJS)"]
@@ -59,7 +60,7 @@ flowchart TB
   LS[("localStorage")]
 
   APP --> STORE
-  APP --> OV & PL & UI & TR & BD & AC & CH & EX
+  APP --> OV & PL & UI & TR & BD & AL & AC & CH & EX
   APP --> CLOUD
   OV & PL & UI & TR & BD --> LS
   CLOUD --> LS
@@ -72,10 +73,11 @@ flowchart TB
 | `overview.js` | Today view and the Focus timer; the pencil on Study/Career opens the daily target sheet | `dp.deep.v1` (timer) |
 | `planner.js` | Plan view | `dp.plan.v1` |
 | `terms.js` | Add/remove Study subjects and Career/CV activities | writes through `app.js` |
-| `dump.js` | Brain dump bar on Today: up to 5 small non-urgent things; tick to clear, Undo | `dp.dump.v1` |
+| `dump.js` | Brain dump bar on Today: up to 5 small non-urgent things; tick to clear, or move one to today's plan as Study/Career; Undo | `dp.dump.v1` |
+| `alert.js` | Focus session end: chime, vibrate, system notification when the app is in the background | none |
 | `ui.js` | Shared widgets (`el`, toasts, dialogs), the save sheet and history | `dp.last.v1` |
 | `cloud.js` | Sign-in, outbox, pull/push to Supabase | `dp.auth.v1`, `dp.cloud.v1.<uid>`, `dp.outbox.v1.<uid>` |
-| `sw.js` | Offline shell. Own files network-first (4 s), cdnjs cache-first | cache `dp-vNN` |
+| `sw.js` | Offline shell. Own files network-first (4 s), cdnjs cache-first; a tap on the focus notification opens Dash | cache `dp-vNN` |
 
 **One rule for rendering:** every panel is drawn from `combine(committed, pending)` plus `state.config`. Change data, call `render()`; no panel keeps its own copy.
 
@@ -87,6 +89,7 @@ flowchart TB
 | Plan (tasks, weekly goals) | `dp.plan.v1` | `user_state.planner` | Plan view |
 | Personal lists + **daily targets** | `dp.terms.v1` | inside `user_state.planner.terms` | Input > Study & CV, the pencil on Study/Career cards |
 | Brain dump (max 5 items) | `dp.dump.v1` | inside `user_state.planner.dump` | Brain dump bar on Today |
+| Focus session length (Free/25/50/90 min) | `dp.focus.len.v1` | none (per device) | Length buttons on the Focus timer |
 | Focus timer `{date, secs, since, target}` | `dp.deep.v1` | `user_state.deep` | Focus timer card, desktop circle |
 | Shared defaults (targets, subjects, aliases) | fetched `data/config.json` | none | edit the repo file |
 
@@ -127,7 +130,15 @@ sequenceDiagram
 
 `.claude/commands/*.md` (`/log`, `/today`, `/week`, `/streak`, `/undo`, `/export`, `/sync`) call `node scripts/cli.js`. It imports the same `store.js`, writes `data/progress.json` and commits it. The web app no longer shows that file to every visitor; it is only a one-time import source (ADR-002).
 
-## 7. Shipping a change
+## 7. Design tokens
+
+`css/style.css` `:root` holds the scales. Use them for new UI instead of raw values:
+
+- Type: `--fs-xs` .75, `--fs-sm` .85, `--fs-body` .95, `--fs-base` 1, `--fs-md` 1.2, `--fs-lg` 1.35, `--fs-xl` 1.7 rem. Big numbers use their own `clamp()`.
+- Radius: `--r-sm` 12, `--r-md` 20, `--r-lg` 28 px, `--r-pill`. Sizes of 8 px and below stay tied to the element (bars, ticks).
+- Motion: `--t-fast` .15s, `--t-med` .25s, `--t-slow` .3s. All motion stops under `prefers-reduced-motion`.
+
+## 8. Shipping a change
 
 1. Edit code. Keep `store.js` free of DOM and Node APIs.
 2. `node tests/run.js` must print `PASS n/n`.

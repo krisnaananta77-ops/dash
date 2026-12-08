@@ -100,10 +100,13 @@ export const fmtHMS = (secs) => hmsParts(secs).map(([n, u]) => n + u).join(' ');
 
 /** "case-competition" -> "Case competition", "cv" -> "CV"; subject names are already proper case. */
 const shortLabel = (d) => (d === 'cv' ? 'CV' : d.charAt(0).toUpperCase() + d.slice(1).replace(/-/g, ' '));
+const GOAL_KEY = 'dp.focus.len.v1';
+export const SESSION_LENGTHS = [25, 50, 90];
 const fmtTarget = (t) => (t.category === 'study' ? `Study \u00b7 ${t.detail}` : `Career \u00b7 ${t.detail.replace(/-/g, ' ')}`);
 
 /**
- * ctx = {key, store:{get,set}, getConfig(), onSave({secs, minutes, target})}. Tracks focus time for the current Jakarta day.
+ * ctx = {key, store:{get,set}, local:{get,set}, getConfig(), onSave({secs, minutes, target}), onGoal({minutes, label}),
+ *        onGoalPicked(minutes), onStartGesture()}. Tracks focus time for the current Jakarta day.
  * The session counts toward Study (a subject) or Career (an activity). "Save to Log" pauses the timer and hands the
  * session to the Log tab's form; the timer clears only once that entry is saved (done()).
  * Returns {reload(), setTodayDeep(text), done(), label}.
@@ -115,9 +118,14 @@ export function initDeepWork(root, ctx) {
   const resetBtn = root.querySelector('#dw-reset');
   const pick = root.querySelector('#dw-target');
   const hint = root.querySelector('#dw-hint');
+  const lenHost = root.querySelector('#dw-len');
   let st = load();
   let tick = null;
   let menu = null;
+  // Session length in minutes (0 = no limit). A per-device setting: the timer state itself also syncs
+  // with the desktop circle, which does not keep extra fields.
+  let goal = loadGoal();
+  let firedKey = ctx.local.get(`${ctx.key}.fired`) || '';
 
   function load() {
     try {
@@ -127,6 +135,7 @@ export function initDeepWork(root, ctx) {
     return { date: nowSecs().date, secs: 0, since: null };
   }
   const save = () => ctx.store.set(ctx.key, JSON.stringify(st));
+  function loadGoal() { const g = Number(ctx.local.get(GOAL_KEY)); return SESSION_LENGTHS.includes(g) ? g : 0; }
   const elapsed = () => st.secs + (st.since !== null ? Math.max(0, nowSecs().secs - st.since) : 0);
 
   // ------------------------------------------------------------ what the session counts toward
@@ -176,8 +185,27 @@ export function initDeepWork(root, ctx) {
     toggle.setAttribute('aria-pressed', String(running));
     logBtn.disabled = e < 60;
     resetBtn.disabled = e === 0;
-    // Only the one thing the buttons cannot say: why Save is still disabled.
-    hint.textContent = !running && e > 0 && e < 60 ? 'Run at least 1 min to save.' : '';
+    // Only what the buttons cannot say: why Save is still disabled, or how much of the session is left.
+    const goalSecs = goal * 60;
+    if (goal && e >= goalSecs) hint.textContent = `${fmtHM(goal)} session done. Save it or keep going.`;
+    else if (goal && running) hint.textContent = `${fmtHM(Math.ceil((goalSecs - e) / 60))} left of ${fmtHM(goal)}`;
+    else hint.textContent = !running && e > 0 && e < 60 ? 'Run at least 1 min to save.' : '';
+    // Alert once per session when it reaches the chosen length.
+    const key = `${st.date}:${goal}`;
+    if (goal && running && e >= goalSecs && firedKey !== key) {
+      firedKey = key;
+      ctx.local.set(`${ctx.key}.fired`, key);
+      ctx.onGoal?.({ minutes: goal, label: st.target ? fmtTarget(st.target) : '' });
+    }
+    if (goal && e < goalSecs && firedKey === key) { firedKey = ''; ctx.local.set(`${ctx.key}.fired`, ''); }
+  }
+
+  function paintLen() {
+    clear(lenHost).append(...[0, ...SESSION_LENGTHS].map((m) => el('button', {
+      type: 'button', class: 'dw-len-btn', 'aria-pressed': String(goal === m), text: m ? fmtHM(m) : 'Free',
+      title: m ? `Alert me after ${fmtHM(m)}` : 'No alert',
+      onclick: () => { goal = m; ctx.local.set(GOAL_KEY, String(m)); ctx.onGoalPicked?.(m); paintLen(); paint(); },
+    })));
   }
 
   function run(on) {
@@ -189,7 +217,7 @@ export function initDeepWork(root, ctx) {
     paint();
   }
 
-  toggle.addEventListener('click', () => run(st.since === null));
+  toggle.addEventListener('click', () => { ctx.onStartGesture?.(); run(st.since === null); });
   resetBtn.addEventListener('click', () => { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); });
   logBtn.addEventListener('click', () => {
     run(false);
@@ -200,6 +228,7 @@ export function initDeepWork(root, ctx) {
   });
   buildPicker();
   menu = dropdown(pick, { labelledBy: 'l-dw-target' });
+  paintLen();
   run(st.since !== null);
   return {
     /** State changed on another device: pick it up without writing it back. */
@@ -209,6 +238,8 @@ export function initDeepWork(root, ctx) {
     /** The session was saved as a Log entry: start the next one from zero, same target. */
     done() { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); },
     label: fmtTarget,
+    /** Save the running session from outside (the alert toast). */
+    save() { logBtn.click(); },
   };
 }
 

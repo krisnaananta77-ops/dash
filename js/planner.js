@@ -266,6 +266,14 @@ export function initPlanner(root, ctx) {
   return {
     render,
     tasksFor: (d) => (data.days[d] || []).map((t) => ({ ...t })),
+    /** Add a task from outside (brain dump). Returns its id for Undo. */
+    addTask(d, { text, category, minutes = 0 }) {
+      const id = newId();
+      dayTasks(d).push({ id, text, category, minutes, done: false });
+      save();
+      return id;
+    },
+    removeTask(d, id) { data.days[d] = (data.days[d] || []).filter((t) => t.id !== id); save(); },
     openDay(d) { ui.day = d; ui.view = 'daily'; render(); },
     /** Plans changed on another device: read them again without saving. */
     reload() { data = load(); render(); },
