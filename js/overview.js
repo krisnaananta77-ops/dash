@@ -211,3 +211,89 @@ export function initDeepWork(root, ctx) {
     label: fmtTarget,
   };
 }
+
+// ---------------------------------------------------------------- daily target sheet (Study / Career cards)
+
+const STEP = 15;
+const PRESETS = [30, 60, 90, 120, 180];
+const PEN = 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z';
+
+/**
+ * Adds a "Set daily target" button to each Study/Career card.
+ * ctx = {getTarget(cat) -> minutes, getDefault(cat) -> minutes, isCustom(cat) -> bool, save(cat, minutes|null) -> {}|{error}}
+ */
+export function initTargetEdit(cards, ctx) {
+  for (const card of cards) {
+    const cat = card.querySelector('.glow-foot')?.dataset.cat;
+    if (!cat) continue;
+    const name = CAT_LABEL[cat];
+    card.append(el('button', {
+      type: 'button', class: 'tg-edit', 'aria-label': `Set daily ${name} target`, title: 'Set daily target',
+      onclick: () => openSheet(cat, name),
+    }, svgIcon(PEN)));
+  }
+
+  function openSheet(cat, name) {
+    let mins = ctx.getTarget(cat);
+    const id = `tg-${cat}`;
+    const input = el('input', {
+      id: `${id}-min`, class: 'tg-input', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1', value: String(mins),
+      'aria-describedby': `${id}-read ${id}-err`,
+    });
+    const read = el('p', { class: 'tg-read', id: `${id}-read`, 'aria-live': 'polite' });
+    const err = el('p', { class: 'form-err', id: `${id}-err`, role: 'alert' });
+    const chips = PRESETS.map((m) => el('button', { type: 'button', class: 'chip-btn', 'data-m': String(m), text: fmtHM(m), onclick: () => set(m) }));
+    const minus = el('button', { type: 'button', class: 'btn tg-step', 'aria-label': `${STEP} minutes less`, text: '−', onclick: () => set(Math.max(STEP, Math.ceil(mins / STEP) * STEP - STEP)) });
+    const plus = el('button', { type: 'button', class: 'btn tg-step', 'aria-label': `${STEP} minutes more`, text: '+', onclick: () => set(Math.min(1440, Math.floor(mins / STEP) * STEP + STEP)) });
+
+    function show() {
+      const ok = Number.isInteger(mins) && mins >= 1 && mins <= 1440;
+      read.textContent = ok ? `${fmtHM(mins)} a day · ${fmtHM(mins * 7)} a week` : 'Type minutes from 1 to 1440.';
+      for (const c of chips) c.setAttribute('aria-pressed', String(+c.dataset.m === mins));
+      minus.disabled = !ok || mins <= STEP;
+      plus.disabled = !ok || mins >= 1440;
+    }
+    function set(m) { mins = m; input.value = String(m); err.textContent = ''; show(); }
+    input.addEventListener('input', () => { mins = Number(input.value); err.textContent = ''; show(); });
+
+    const d = el('dialog', { class: `sheet tg-sheet c-${cat}`, 'aria-labelledby': `${id}-h` });
+    const finish = (value) => {
+      const r = ctx.save(cat, value);
+      if (r?.error) { err.textContent = r.error; input.focus(); return; }
+      d.close();
+    };
+    const def = ctx.getDefault(cat);
+    d.append(
+      el('h2', { id: `${id}-h`, text: `Daily ${name} target` }),
+      el('form', { class: 'tg-form', novalidate: true, onsubmit: (ev) => { ev.preventDefault(); finish(mins); } },
+        el('label', { class: 'sr', for: `${id}-min`, text: 'Minutes a day' }),
+        el('div', { class: 'tg-stepper' }, minus, el('div', { class: 'tg-field' }, input, el('span', { class: 'tg-unit', text: 'min' })), plus),
+        read,
+        el('div', { class: 'presets tg-presets', role: 'group', 'aria-label': 'Quick picks' }, chips),
+        err,
+        ctx.isCustom(cat)
+          ? el('button', { type: 'button', class: 'link-btn tg-reset', text: `Back to default (${fmtHM(def)})`, onclick: () => finish(null) })
+          : null,
+        el('div', { class: 'submit-row' },
+          el('button', { type: 'button', class: 'btn ghost', text: 'Cancel', onclick: () => d.close() }),
+          el('button', { type: 'submit', class: 'btn primary', text: 'Save target' }))));
+    d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d);
+    show();
+    d.showModal();
+    input.focus();
+    input.select();
+  }
+}
+
+function svgIcon(path) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', path);
+  svg.append(p);
+  return svg;
+}

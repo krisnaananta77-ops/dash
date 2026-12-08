@@ -1,0 +1,133 @@
+# Dash architecture
+
+Dash is a static web app (no build step, no server code of our own). Three things run it:
+
+1. **The web app** in the browser or the Android PWA, served by GitHub Pages.
+2. **Supabase**, which holds each person's data and syncs it between devices.
+3. **Two helpers on the PC**: the desktop circle timer and the Claude Code `/log` commands.
+
+Rules that shape everything: `docs/DECISIONS.md` (ADR-001 hosting, ADR-002 accounts and sync). Data contract: `docs/SPEC.md`.
+
+## 1. The big picture
+
+```mermaid
+flowchart LR
+  subgraph Devices
+    PWA["Phone (Android PWA)"]
+    WEB["PC browser (Edge)"]
+    CIRCLE["Desktop circle<br/>desktop/dash-focus.pyw"]
+  end
+  subgraph GitHub
+    PAGES["GitHub Pages<br/>krisnaananta77-ops.github.io/dash/"]
+    REPO["Repo: code + data/config.json<br/>+ data/progress.json"]
+  end
+  SB[("Supabase<br/>Auth + Postgres<br/>entries, user_state")]
+  CLI["Claude Code /log<br/>scripts/cli.js"]
+
+  REPO -- "git push deploys" --> PAGES
+  PAGES -- "HTML, CSS, JS<br/>(cached by sw.js)" --> PWA & WEB
+  PWA <-- "REST over fetch, every 20 s" --> SB
+  WEB <-- "REST over fetch, every 20 s" --> SB
+  CIRCLE <-- "user_state.deep, every 10 s" --> SB
+  WEB -- "dashfocus:open link" --> CIRCLE
+  CLI -- "writes + commits" --> REPO
+```
+
+- Every person sees **only their own data**. Row level security in Supabase checks `user_id = auth.uid()` on every row.
+- The Supabase URL and anon key in `js/cloud-config.js` are public by design. Security comes from row level security, not from hiding the key.
+- Without sign-in, data stays in this browser only (`localStorage`).
+
+## 2. Inside the web app
+
+`index.html` loads `js/app.js` as an ES module. An import map adds `?v=NN` to every module so a new version is never mixed with an old cached one.
+
+```mermaid
+flowchart TB
+  APP["app.js<br/>bootstrap, state, render()"]
+  STORE["store.js<br/>pure data layer<br/>(no DOM, also used by Node)"]
+  subgraph Views
+    OV["overview.js<br/>Today: day row, Study/Career cards,<br/>target sheet, Focus timer, plan list"]
+    PL["planner.js<br/>Plan: daily tasks, weekly goals"]
+    UI["ui.js<br/>Progress + Input: save sheet, history table,<br/>streaks, toasts, dialogs"]
+    TR["terms.js<br/>Input > Study & CV lists"]
+    AC["account.js<br/>Sync card"]
+    CH["charts.js<br/>week chart, heatmap (Chart.js)"]
+    EX["export.js<br/>CSV / XLSX (SheetJS)"]
+  end
+  CLOUD["cloud.js<br/>Supabase auth, outbox, sync loop"]
+  LS[("localStorage")]
+
+  APP --> STORE
+  APP --> OV & PL & UI & TR & AC & CH & EX
+  APP --> CLOUD
+  OV & PL & UI & TR --> LS
+  CLOUD --> LS
+```
+
+| Module | Job | Owns |
+|---|---|---|
+| `store.js` | Dates in Asia/Jakarta, parsing, validation, totals, streaks, week reports, personal terms and targets | No state; pure functions |
+| `app.js` | Loads config, merges personal terms, wires every module, calls `render()` after each change | `state` (config, committed, pending) |
+| `overview.js` | Today view and the Focus timer; the pencil on Study/Career opens the daily target sheet | `dp.deep.v1` (timer) |
+| `planner.js` | Plan view | `dp.plan.v1` |
+| `terms.js` | Add/remove Study subjects and Career/CV activities | writes through `app.js` |
+| `ui.js` | Shared widgets (`el`, toasts, dialogs), the save sheet and history | `dp.last.v1` |
+| `cloud.js` | Sign-in, outbox, pull/push to Supabase | `dp.auth.v1`, `dp.cloud.v1.<uid>`, `dp.outbox.v1.<uid>` |
+| `sw.js` | Offline shell. Own files network-first (4 s), cdnjs cache-first | cache `dp-vNN` |
+
+**One rule for rendering:** every panel is drawn from `combine(committed, pending)` plus `state.config`. Change data, call `render()`; no panel keeps its own copy.
+
+## 3. Where each piece of data lives
+
+| Data | On the device | In Supabase | Who writes it |
+|---|---|---|---|
+| Time entries (minutes logged) | `dp.pending.v1` (signed out) or the cloud cache | `entries` (one row per entry, soft delete) | Save sheet, history edits |
+| Plan (tasks, weekly goals) | `dp.plan.v1` | `user_state.planner` | Plan view |
+| Personal lists + **daily targets** | `dp.terms.v1` | inside `user_state.planner.terms` | Input > Study & CV, the pencil on Study/Career cards |
+| Focus timer `{date, secs, since, target}` | `dp.deep.v1` | `user_state.deep` | Focus timer card, desktop circle |
+| Shared defaults (targets, subjects, aliases) | fetched `data/config.json` | none | edit the repo file |
+
+How the daily target is chosen: `data/config.json` gives the default (Study 120, Career 60, Exercise 45). If the person set their own Study or Career target, `mergeTerms()` puts it on top. Every total, percentage, chart line and heatmap level then reads `state.config.targets`, so one change updates the whole dashboard.
+
+## 4. How sync works
+
+```mermaid
+sequenceDiagram
+  participant A as Phone
+  participant S as Supabase
+  participant B as PC
+  A->>A: save entry -> outbox (works offline)
+  A->>S: POST entries (upsert)
+  Note over S: trigger sets updated_at
+  B->>S: every 20 s while visible: GET entries?updated_at=gt.<last seen>
+  S-->>B: new and changed rows
+  B->>B: render()
+  A->>S: plan / terms / timer changed -> POST user_state
+  B->>S: GET user_state; updated_at differs -> apply it
+```
+
+- **Entries** merge row by row. Two devices can add entries at the same time with no loss.
+- **user_state** (plan, terms, targets, timer) is one row per person. **The last writer wins** for the whole row.
+- Sync runs on load, every 20 s while the tab is visible, and in full when the app comes back to the front.
+- Signed out: entries stay in `dp.pending.v1`. On first sign-in they are uploaded to the account.
+
+## 5. The desktop circle
+
+`desktop/dash-focus.pyw` (Python 3.13, tkinter, Pillow). Electron was dropped because Smart App Control blocks it.
+
+- First run registers the `dashfocus:` link under `HKCU\Software\Classes\dashfocus`. The "Desktop timer" button in Dash opens that link.
+- It signs in with the same Supabase account (email link) and reads/writes only `user_state.deep`, every 10 s.
+- Its data and `errors.log` live in `%APPDATA%\DashFocus`.
+- It shows time only. Saving the time stays in Dash.
+
+## 6. Logging from Claude Code
+
+`.claude/commands/*.md` (`/log`, `/today`, `/week`, `/streak`, `/undo`, `/export`, `/sync`) call `node scripts/cli.js`. It imports the same `store.js`, writes `data/progress.json` and commits it. The web app no longer shows that file to every visitor; it is only a one-time import source (ADR-002).
+
+## 7. Shipping a change
+
+1. Edit code. Keep `store.js` free of DOM and Node APIs.
+2. `node tests/run.js` must print `PASS n/n`.
+3. Bump the version everywhere: `CACHE = 'dp-vNN'` in `sw.js`, and `?v=NN` in `index.html` (`scripts/bump-version.js`).
+4. Check the desktop and the phone width (412 px).
+5. Push to `main`. GitHub Pages deploys. Open apps update when hidden or on Reload.

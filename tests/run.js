@@ -1197,6 +1197,25 @@ t('terms: normalizeTerms drops junk; configAccepting lets a synced entry through
   assert.ok(S.validateEntry(e, { config: S.DEFAULT_CONFIG, today: '2026-12-05' }).length > 0);
   assert.deepEqual(S.validateEntry(e, { config: S.configAccepting(S.DEFAULT_CONFIG, e), today: '2026-12-05' }), []);
 });
+t('targets: personal Study/Career targets layer on the config, sync inside terms and can be cleared', () => {
+  const base = S.DEFAULT_CONFIG;
+  const r = S.setTarget(null, 'study', 90);
+  assert.deepEqual(r.terms.targets, { study: 90 });
+  const cfg = S.mergeTerms(base, r.terms);
+  assert.equal(cfg.targets.study, 90);
+  assert.equal(cfg.targets.career, base.targets.career, 'career keeps the default');
+  assert.equal(cfg.targets.exercise, base.targets.exercise);
+  assert.deepEqual(S.validateConfig(cfg), []);
+  assert.deepEqual(S.normalizeTerms(JSON.parse(JSON.stringify(r.terms))).targets, { study: 90 }, 'survives a JSON round trip (sync)');
+  const both = S.setTarget(r.terms, 'career', 45);
+  assert.deepEqual(both.terms.targets, { study: 90, career: 45 });
+  const cleared = S.setTarget(both.terms, 'study', null);
+  assert.deepEqual(cleared.terms.targets, { career: 45 });
+  assert.ok(!('targets' in S.setTarget(cleared.terms, 'career', null).terms), 'no targets key once all are cleared');
+  for (const bad of [0, 1441, 30.5, NaN]) assert.ok(S.setTarget(null, 'study', bad).error, `refuses ${bad}`);
+  assert.ok(S.setTarget(null, 'exercise', 30).error);
+  assert.ok(!('targets' in S.normalizeTerms({ targets: { study: -1, career: 'x', exercise: 30 } })), 'junk targets dropped');
+});
 t('Today and Progress say the week change the same way, in hours', async () => {
   const U = await import('../js/ui.js');
   // the dashboard counts Study and Career only; the 75 min of Exercise this week stays out

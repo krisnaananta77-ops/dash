@@ -941,7 +941,7 @@ export function sortForTable(entries, key = 'date', dir = 'desc') {
 // ---------------------------------------------------------------- personal subjects and activities
 // Each person can add Study subjects and Career activities on top of data/config.json and hide any of them
 // from the pickers. Hidden terms stay valid, so past entries that use them keep showing and syncing.
-// terms = {subjects: [name], activities: [id], hidden: ['study:<name>' | 'career:<id>']}
+// terms = {subjects: [name], activities: [id], hidden: ['study:<name>' | 'career:<id>'], targets?: {study?, career?}}
 
 export const TERM_MAX = 40;
 const ACT_RE = /^[a-z0-9-]+$/;
@@ -966,7 +966,31 @@ export function normalizeTerms(t) {
     subjects: pick(src.subjects, cleanName, (v) => v.length >= 1 && v.length <= TERM_MAX),
     activities: pick(src.activities, termSlug, (v) => ACT_RE.test(v)),
     hidden: pick(src.hidden, (x) => x, (v) => /^(study|career):.{1,40}$/.test(v)),
+    ...pickTargets(src.targets),
   };
+}
+
+// Personal daily targets for Study and Career, set from their cards on Today. Only present when set,
+// so terms without targets keep their old shape. Exercise keeps the shared config value.
+export const TARGET_CATS = ['study', 'career'];
+const okTarget = (v) => Number.isInteger(v) && v >= 1 && v <= 1440;
+function pickTargets(t) {
+  if (!t || typeof t !== 'object') return {};
+  const out = {};
+  for (const c of TARGET_CATS) if (okTarget(t[c])) out[c] = t[c];
+  return Object.keys(out).length ? { targets: out } : {};
+}
+
+/** Set (or with minutes null, clear) this person's daily target for study or career. */
+export function setTarget(terms, category, minutes) {
+  if (!TARGET_CATS.includes(category)) return { error: 'Only Study and Career have a target here.' };
+  const t = normalizeTerms(terms);
+  const next = { ...(t.targets || {}) };
+  if (minutes === null) delete next[category];
+  else if (!okTarget(minutes)) return { error: 'Use whole minutes from 1 to 1440 (24 hours).' };
+  else next[category] = minutes;
+  const { targets, ...rest } = t;
+  return { terms: { ...rest, ...pickTargets(next) } };
 }
 
 /** The shared config with this person's terms layered on. Every term gets hidden: true|false. */
@@ -981,7 +1005,7 @@ export function mergeTerms(config, terms) {
   for (const id of t.activities) if (!careerActivities.some((a) => a.id === id)) careerActivities.push({ id, aliases: [], custom: true });
   for (const s of subjects) s.hidden = hidden.has(`study:${s.name}`);
   for (const a of careerActivities) a.hidden = hidden.has(`career:${a.id}`);
-  return { ...config, subjects, careerActivities };
+  return { ...config, subjects, careerActivities, targets: { ...config.targets, ...(t.targets || {}) } };
 }
 
 /** Terms to offer in a picker: the visible ones (all of them if every one is hidden). */

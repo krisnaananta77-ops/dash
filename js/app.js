@@ -2,7 +2,7 @@
 import {
   DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
   heatCells, progressSummary, timeByItem, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
-  mergeTerms, addTerm, hideTerm, configAccepting, normalizeTerms,
+  mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms,
 } from './store.js';
 import {
   renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
@@ -14,7 +14,7 @@ import { renderWeekChart, renderHeatmap } from './charts.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
 import { initTerms } from './terms.js';
-import { renderDayline, renderCatCards, renderTimeline, initDeepWork, fmtHMS } from './overview.js';
+import { renderDayline, renderCatCards, renderTimeline, initDeepWork, initTargetEdit, fmtHMS } from './overview.js';
 
 const PAGE = 50;
 const params = new URLSearchParams(location.search);
@@ -691,6 +691,17 @@ export async function init() {
       if (fromTimer) deepWork?.done();
       const what = (entry.subject || entry.activity || '').replace(/-/g, ' ');
       toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}${fromTimer ? ' (focus timer). Timer reset.' : '.'}`);
+    },
+  });
+  // Study / Career daily targets: set from the pencil on each card, saved with this person's terms (synced).
+  initTargetEdit(document.querySelectorAll('.g-study, .g-career'), {
+    getTarget: (c) => state.config.targets[c],
+    getDefault: (c) => baseConfig.targets[c],
+    isCustom: (c) => loadTerms().targets?.[c] !== undefined,
+    save(c, minutes) {
+      const r = changeTerms(setTarget(loadTerms(), c, minutes));
+      if (!r.error) toast(minutes === null ? `${CAT_LABEL_SHORT[c]} target is back to ${fmtHM(baseConfig.targets[c])}.` : `${CAT_LABEL_SHORT[c]} target: ${fmtHM(minutes)} a day.`);
+      return r;
     },
   });
   planner = initPlanner($('planning'), {
