@@ -137,6 +137,7 @@ sequenceDiagram
 - Type: `--fs-xs` .75, `--fs-sm` .85, `--fs-body` .95, `--fs-base` 1, `--fs-md` 1.2, `--fs-lg` 1.35, `--fs-xl` 1.7 rem. Big numbers use their own `clamp()`.
 - Radius: `--r-sm` 12, `--r-md` 20, `--r-lg` 28 px, `--r-pill`. Sizes of 8 px and below stay tied to the element (bars, ticks).
 - Motion: `--t-fast` .15s, `--t-med` .25s, `--t-slow` .3s. All motion stops under `prefers-reduced-motion`.
+- Colour (Today cards): one dark surface `--card-0`/`--card-1`, off-white ink `--ink-1/2/3` (never pure white), and the card's `--tint` (Study, Career, Focus) used only for the title dot, the progress bar and a ~9% corner tint.
 
 ## 8. Shipping a change
 
