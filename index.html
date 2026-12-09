@@ -13,11 +13,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=44">
+<link rel="stylesheet" href="css/style.css?v=45">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=44","./js/alert.js":"./js/alert.js?v=44","./js/app.js":"./js/app.js?v=44","./js/charts.js":"./js/charts.js?v=44","./js/cloud-config.js":"./js/cloud-config.js?v=44","./js/cloud.js":"./js/cloud.js?v=44","./js/dump.js":"./js/dump.js?v=44","./js/export.js":"./js/export.js?v=44","./js/overview.js":"./js/overview.js?v=44","./js/planner.js":"./js/planner.js?v=44","./js/store.js":"./js/store.js?v=44","./js/terms.js":"./js/terms.js?v=44","./js/ui.js":"./js/ui.js?v=44"}}</script>
-<script type="module" src="js/app.js?v=44"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=45","./js/alert.js":"./js/alert.js?v=45","./js/app.js":"./js/app.js?v=45","./js/charts.js":"./js/charts.js?v=45","./js/cloud-config.js":"./js/cloud-config.js?v=45","./js/cloud.js":"./js/cloud.js?v=45","./js/dump.js":"./js/dump.js?v=45","./js/export.js":"./js/export.js?v=45","./js/overview.js":"./js/overview.js?v=45","./js/planner.js":"./js/planner.js?v=45","./js/store.js":"./js/store.js?v=45","./js/terms.js":"./js/terms.js?v=45","./js/ui.js":"./js/ui.js?v=45"}}</script>
+<script type="module" src="js/app.js?v=45"></script>
 </head>
 <body>
 <a class="skip" href="#deep-work">Skip to focus timer</a>
@@ -226,6 +226,11 @@
     <form id="add-form" novalidate autocomplete="off">
       <div class="qa-timer" id="qa-timer" hidden>
         <p class="qa-timer-t"></p>
+      </div>
+      <div class="field f-task" hidden>
+        <label for="f-task">Plan task</label>
+        <select id="f-task" name="task"></select>
+        <p class="muted f-task-hint">Saving ticks the task in your plan.</p>
       </div>
       <fieldset class="chips cat-chips">
         <legend class="sr">Category</legend>

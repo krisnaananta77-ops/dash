@@ -856,3 +856,7 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .bd-pick-x { width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-md); cursor: pointer; }
 @media (pointer: coarse) { .bd-pick, .bd-pick-x { min-height: 44px; } .bd-pick-x { width: 44px; } }
 .bd-item.choosing { flex-wrap: wrap; padding-bottom: 4px; }
+
+/* save popup: link the time to a task from Plan > Daily */
+.f-task[hidden] { display: none; }
+.f-task-hint { margin: 4px 0 0; font-size: var(--fs-sm); }

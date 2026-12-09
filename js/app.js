@@ -1,6 +1,6 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
-  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, planStatus, weekReport, streaks,
+  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, weekReport, streaks,
   heatCells, progressSummary, timeByItem, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
   mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms, normalizeDump,
 } from './store.js';
@@ -252,14 +252,9 @@ function setSort(key) {
 
 const tableEls = () => $('log-table');
 
-/** The day's goals: weekly-template items from config.plan plus Planner tasks. */
-function dayGoals(all, day, config) {
-  const items = planStatus(all, day, config).filter((p) => p.item.category !== 'exercise').map((p) => ({
-    category: p.item.category,
-    text: `${p.item.subject || CAT_LABEL_SHORT[p.item.category]} · ${fmtHM(p.item.minutes)}`,
-    state: p.done ? 'done' : p.logged ? 'part' : 'todo',
-    note: p.done ? 'Done' : p.logged ? `${fmtHM(Math.min(p.logged, p.item.minutes))} of ${fmtHM(p.item.minutes)}` : 'To do',
-  }));
+/** The day's goals: the tasks planned in Plan > Daily (the weekly-plan template no longer adds items). */
+function dayGoals(day) {
+  const items = [];
   for (const t of planner ? planner.tasksFor(day).filter((x) => x.category !== 'exercise') : []) {
     items.push({ category: t.category, text: t.minutes ? `${t.text} · ${fmtHM(t.minutes)}` : t.text, state: t.done ? 'done' : 'todo', note: t.done ? 'Done' : 'Planned' });
   }
@@ -288,7 +283,7 @@ export function render() {
   const day = state.day;
   document.body.dataset.date = prettyDate(today) + ' ' + today.slice(0, 4);
   const totals = dayTotals(tracked, day);
-  const goals = dayGoals(all, day, config);
+  const goals = dayGoals(day);
   const done = goals.filter((g) => g.state === 'done').length;
   renderDayline({ num: $('day-num'), mon: $('day-mon'), label: $('day-label'), goals: $('goals-done'), next: $('day-next') }, { day, today, done, total: goals.length });
   const week = weekReport(tracked, today, today, config);
@@ -688,13 +683,16 @@ export async function init() {
   }
   quickAdd = initQuickAdd($('add-form'), {
     getConfig: () => state.config, today: clock().date, last: loadLast(), getNow: clock,
+    // Open Study/Career tasks from Plan > Daily, so saved time can be linked to one (and tick it).
+    getTasks: (d) => (planner ? planner.tasksFor(d).filter((t) => !t.done && t.category !== 'exercise') : []),
     addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
     hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
-    onSubmit(entry, last, fromTimer, editing) {
+    onSubmit(entry, last, fromTimer, editing, taskId) {
       $('save-sheet').close();
       if (editing) { updateEntry(entry); toast(`Updated: ${fmtHM(entry.minutes)} on ${entry.date}.`); return; }
       store.set(LAST_KEY, JSON.stringify(last));
       addPending(entry);
+      if (taskId) planner?.markDone(entry.date, taskId);
       if (fromTimer) deepWork?.done();
       const what = (entry.subject || entry.activity || '').replace(/-/g, ' ');
       toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}${fromTimer ? ' (focus timer). Timer reset.' : '.'}`);

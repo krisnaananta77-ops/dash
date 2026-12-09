@@ -1,6 +1,6 @@
 // Planning: weekly goals + targets, and daily task lists. Stored in this browser (localStorage) and, when
 // signed in, in the private user_state row (js/cloud.js); never in data/progress.json, so it stays out of the public repo.
-import { WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport, planStatus } from './store.js';
+import { WEEKDAY_NAMES, addDays, weekStart, weekdayIndex, randBase36, weekReport } from './store.js';
 import { el, clear, CAT_LABEL, prettyDate, UI_CATS, fmtHM, trackedOnly } from './ui.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -81,29 +81,16 @@ export function initPlanner(root, ctx) {
 
   // ------------------------------------------------------------ daily
 
-  /** A weekly-plan item (config.plan): read-only, done when enough time is logged. */
-  function routineRow(p) {
-    const { category, subject, minutes } = p.item;
-    const note = p.done ? 'Done' : p.logged ? `${fmtHM(Math.min(p.logged, minutes))} of ${fmtHM(minutes)}` : fmtHM(minutes);
-    return el('li', { class: `pl-item auto c-${category}${p.done ? ' done' : ''}` },
-      el('span', { class: 'pl-check', 'aria-hidden': 'true' }, el('span', { text: p.done ? '✓' : '' })),
-      el('span', { class: `tag cat-tag c-${category}`, text: CAT_LABEL[category] }),
-      el('span', { class: 'pl-text' }, subject || `Any ${CAT_LABEL[category].toLowerCase()} time`, el('span', { class: 'pl-src', text: ' · weekly plan' })),
-      el('span', { class: 'muted pl-min', text: note }),
-    );
-  }
-
   function renderDaily(body) {
     const today = ctx.getToday();
     const d = ui.day;
     const tasks = data.days[d] || [];
     const entries = trackedOnly(ctx.getEntries());
-    // The weekly plan from settings (config.plan) is part of the day too: Today's plan card shows it, so this list must as well.
-    const routine = planStatus(entries, d, ctx.getConfig()).filter((p) => p.item.category !== 'exercise');
+    // Only the tasks added here: the old weekly-plan template (config.plan) no longer shows in the day.
     const logged = entries.filter((e) => e.date === d).reduce((s, e) => s + e.minutes, 0);
-    const planned = routine.reduce((s, p) => s + p.item.minutes, 0) + tasks.reduce((s, t) => s + (t.minutes || 0), 0);
-    const total = routine.length + tasks.length;
-    const done = routine.filter((p) => p.done).length + tasks.filter((t) => t.done).length;
+    const planned = tasks.reduce((s, t) => s + (t.minutes || 0), 0);
+    const total = tasks.length;
+    const done = tasks.filter((t) => t.done).length;
 
     const left = el('div', { class: 'pl-pane' },
       nav(prettyDate(d), d === today ? 'Today' : d < today ? 'Past day' : 'Upcoming',
@@ -117,13 +104,11 @@ export function initPlanner(root, ctx) {
     );
     const list = el('ul', { class: 'pl-list' });
     if (!total) list.append(el('li', { class: 'empty', text: 'No tasks for this day yet. Add one.' }));
-    for (const p of routine) list.append(routineRow(p));
     tasks.forEach((t, idx) => list.append(checkRow(t,
       () => { t.done = !t.done; save(); },
       () => { tasks.splice(idx, 1); save(); },
       t.minutes ? el('span', { class: 'muted pl-min', text: fmtHM(t.minutes) }) : null)));
     left.append(list);
-    if (routine.length) left.append(el('p', { class: 'muted pl-hint', text: 'Weekly plan items tick themselves when you log the time.' }));
 
     const text = el('input', { id: 'pl-task', type: 'text', maxlength: '120', placeholder: 'e.g. Loss Models ch.9 exercises', value: ui.taskText || '', oninput: (ev) => { ui.taskText = ev.target.value; } });
     const mins = el('input', { id: 'pl-mins', type: 'text', inputmode: 'numeric', maxlength: '4', placeholder: '60', value: ui.taskMins || '', oninput: (ev) => { ui.taskMins = ev.target.value; } });
@@ -272,6 +257,13 @@ export function initPlanner(root, ctx) {
       dayTasks(d).push({ id, text, category, minutes, done: false });
       save();
       return id;
+    },
+    /** Saved time linked to a task (save popup): tick it. Returns false if the task is gone. */
+    markDone(d, id) {
+      const t = (data.days[d] || []).find((x) => x.id === id);
+      if (!t) return false;
+      if (!t.done) { t.done = true; save(); }
+      return true;
     },
     removeTask(d, id) { data.days[d] = (data.days[d] || []).filter((t) => t.id !== id); save(); },
     openDay(d) { ui.day = d; ui.view = 'daily'; render(); },

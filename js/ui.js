@@ -228,7 +228,7 @@ const PRESETS = [30, 45, 60, 90];
 const PATH_TO_FIELD = { minutes: 'minutes', subject: 'detail', type: 'detail', activity: 'detail', topic: 'extra', intensity: 'extra', output: 'extra', notes: 'notes', date: 'date' };
 
 /**
- * ctx = {getConfig(), today, last, getNow(), onSubmit(entry, lastValues), addTerm(cat, text), hideTerm(cat, value)}
+ * ctx = {getConfig(), today, last, getNow(), getTasks(date), onSubmit(entry, lastValues, fromTimer, editing, taskId), addTerm(cat, text), hideTerm(cat, value)}
  * Returns {focusMinutes, setToday(date)}.
  */
 export function initQuickAdd(form, ctx) {
@@ -266,6 +266,50 @@ export function initQuickAdd(form, ctx) {
     setMode('timer');
   });
   let category = UI_CATS.includes(last.category) ? last.category : 'study';
+
+  // Plan task: link the saved time to an open task from Plan > Daily. Picking one fills the form;
+  // saving ticks the task. Hidden when the day has no open tasks, and when editing a saved entry.
+  const taskBox = $('.f-task');
+  const taskSel = $('#f-task');
+  let tasks = [];
+  function fillTasks() {
+    tasks = form.dataset.mode === 'edit' ? [] : (ctx.getTasks?.(dateEl.value || ctx.today) || []);
+    const keep = taskSel.value;
+    clear(taskSel).append(el('option', { value: '', text: 'No task' }),
+      ...tasks.map((t) => el('option', { value: t.id, text: `${CAT_LABEL[t.category]} · ${t.text}${t.minutes ? ` · ${fmtHM(t.minutes)}` : ''}` })));
+    taskSel.value = tasks.some((t) => t.id === keep) ? keep : '';
+    taskBox.hidden = !tasks.length;
+  }
+  /** The listed subject a task text names: its full name, a short alias as a word ("lm"), or a longer alias
+   *  inside a word ("stat" in "Mathstat"). The longest match wins. */
+  function subjectIn(text) {
+    const low = text.toLowerCase();
+    const words = low.split(/[^a-z0-9]+/);
+    let best = null; let bestLen = 0;
+    for (const s of shownTerms(cfg().subjects)) {
+      for (const k of [s.name, ...(s.aliases || [])].map((x) => x.toLowerCase())) {
+        const hit = low.includes(k) && (k.length >= 4 || words.includes(k));
+        if (hit && k.length > bestLen) { best = s.name; bestLen = k.length; }
+      }
+    }
+    return best;
+  }
+  taskSel.addEventListener('change', () => {
+    const t = tasks.find((x) => x.id === taskSel.value);
+    if (!t) return;
+    setCategory(t.category);
+    if (t.category === 'study') {
+      const s = subjectIn(t.text);
+      if (s) getDetail().value = s;
+      const x = getExtra();
+      if (x) x.value = t.text.slice(0, 80);
+    } else if (!notes.value.trim()) {
+      notes.value = t.text.slice(0, 280);
+    }
+    saveMemo();
+    if (!linked && !minutes.value.trim() && t.minutes) { minutes.value = String(t.minutes); syncPresets(); }
+  });
+  dateEl.addEventListener('change', fillTasks);
 
   dateEl.max = ctx.today;
   dateEl.value = ctx.today;
@@ -482,11 +526,13 @@ export function initQuickAdd(form, ctx) {
     snapshot.subject = memo.study.detail; snapshot.type = memo.exercise.detail; snapshot.activity = memo.career.detail;
     const fromTimer = !!linked;
     const was = editing;
+    const taskId = !was && tasks.some((t) => t.id === taskSel.value && t.category === entry.category) ? taskSel.value : null;
+    taskSel.value = '';
     linked = null;
     editing = null;
     showLinked();
     setMode('timer');
-    ctx.onSubmit(entry, snapshot, fromTimer, was);
+    ctx.onSubmit(entry, snapshot, fromTimer, was, taskId);
     minutes.value = '';
     notes.value = '';
     syncPresets();
@@ -515,6 +561,7 @@ export function initQuickAdd(form, ctx) {
       syncPresets();
       linked = session;
       showLinked();
+      fillTasks();
       (getExtra() || notes).focus({ preventScroll: true });
     },
     setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
@@ -527,6 +574,7 @@ export function initQuickAdd(form, ctx) {
       memo[category].extra = '';
       buildCategory();
       setMode('manual');
+      fillTasks();
       syncPresets();
       minutes.focus({ preventScroll: true });
     },
@@ -549,6 +597,7 @@ export function initQuickAdd(form, ctx) {
       notes.value = e.notes || '';
       dateEl.value = e.date;
       setMode('edit');
+      fillTasks();
       syncPresets();
       minutes.focus({ preventScroll: true });
     },
