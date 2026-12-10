@@ -56,10 +56,11 @@ code { background: var(--track); padding: 1px 5px; border-radius: 4px; font-size
 
 /* layout */
 main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 40px; }
-.view { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.view { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .view { gap: 32px; } }
 .view[hidden] { display: none; }
 /* overview rows: one column on phones, side by side from 900px */
-.pair, .stack { display: grid; gap: 16px; min-width: 0; align-items: start; }
+.pair, .stack { display: grid; gap: 24px; min-width: 0; align-items: start; }
 @media (min-width: 900px) {
   .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pair.wide-left { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
@@ -300,7 +301,7 @@ code { background: var(--tile); }
   background: rgba(20, 22, 26, .82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   box-shadow: inset 0 0 0 1px var(--card-edge), 0 8px 24px rgba(0, 0, 0, .4);
 }
-.dock-bar { display: grid; grid-template-columns: repeat(4, 64px); padding: var(--pad); --i: 0; }
+.dock-bar { display: grid; grid-template-columns: repeat(4, 76px); padding: var(--pad); --i: 0; }
 .dock-bar:has([data-view=planner][aria-current]) { --i: 1; }
 .dock-bar:has([data-view=goals][aria-current]) { --i: 2; }
 .dock-bar:has([data-view=log][aria-current]) { --i: 3; }
@@ -314,7 +315,7 @@ code { background: var(--tile); }
 .dock-bar .tab { z-index: 1; display: grid; place-items: center; min-height: 44px; border-radius: calc(var(--h) / 2 - var(--pad)); }
 .dock-bar .tab:hover, .dock-bar .tab[aria-current=page] { color: var(--text); }
 .dock-bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 860px) { .dock-bar { grid-template-columns: repeat(4, 54px); } }
+@media (max-width: 860px) { .dock-bar { grid-template-columns: repeat(4, 64px); } }
 @media (max-width: 700px) {
   .dock {
     --h: 64px; --pad: 6px; position: fixed; z-index: 15; gap: 12px; justify-self: stretch;
@@ -487,7 +488,7 @@ body:not([data-active=overview]) .only-overview { display: none !important; }
 @media (max-width: 600px) { .dayline { gap: 12px; } .day-goals { font-size: var(--fs-base); } .btn.round { width: 44px; height: 44px; } .datebox { width: 60px; height: 60px; } }
 
 /* glowing cards */
-.glow-row { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.glow-row { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 600px) { .glow-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 600px) and (max-width: 999px) { .g-deep { grid-column: 1 / -1; } }
 @media (min-width: 1000px) { .glow-row { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); } }
@@ -570,21 +571,13 @@ body:not([data-active=overview]) .only-overview { display: none !important; }
    Empty state, merged week card, deep work target, sync card
    ---------------------------------------------------------------------- */
 body:not(.is-empty) .only-empty, body.is-empty .hide-empty { display: none !important; }
-.fr-steps { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 16px; counter-reset: fr; }
-@media (min-width: 900px) { .fr-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
-.fr-steps li { counter-increment: fr; position: relative; display: grid; gap: 4px; padding-left: 46px; }
-.fr-steps li::before { content: counter(fr); position: absolute; left: 0; top: -4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--glass-edge); background: var(--tile); font-size: var(--fs-sm); font-weight: 600; }
-.fr-steps .muted { font-size: var(--fs-body); }
-.fr-steps li.done::before { content: "\2713"; border-color: transparent; background: var(--glacier); color: var(--on-glacier); font-weight: 600; }
-.fr-steps li.done b { color: var(--muted, rgba(255, 255, 255, .6)); text-decoration: line-through; text-decoration-thickness: 1px; }
-.first-run[hidden], .qa-timer[hidden], .qa-alt[hidden], .fr-steps li[hidden] { display: none; }
+.qa-timer[hidden], .qa-alt[hidden] { display: none; }
 .qa-alt { margin: -4px 0 16px; color: rgba(255, 255, 255, .72); font-size: var(--fs-body); }
 .qa-alt .link-btn { min-height: 32px; font-size: var(--fs-body); }
 .qa-timer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 10px 16px 10px 16px; border-radius: var(--r-sm); border: 1px solid var(--glacier-edge); background: var(--glacier-bg); }
 .qa-timer-t { margin: 0; color: var(--glacier-ink); }
 .qa-timer-t b { font-variant-numeric: tabular-nums; color: var(--ink-1); }
 .qa-timer .link-btn { min-height: 36px; flex: none; }
-.first-run .btn-row .btn, .first-run .btn-row a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 .dw-for { position: relative; z-index: 1; display: grid; gap: 8px; justify-items: start; margin-top: 16px; max-width: calc(100% - 44px); }
 .dw-for-l { font-size: var(--fs-sm); color: rgba(255, 255, 255, .62); }
@@ -597,10 +590,7 @@ body:not(.is-empty) .only-empty, body.is-empty .hide-empty { display: none !impo
 .dw-for select:hover { border-color: rgba(255, 255, 255, .22); }
 .dw-for select:focus-visible { outline: 2px solid var(--glacier); outline-offset: 2px; }
 .dw-for option, .dw-for optgroup { background: var(--glass-solid); color: var(--text); }
-.dw-today { position: relative; z-index: 1; margin: 4px 0 0; min-height: 1.35em; font-size: var(--fs-body); color: var(--ink-3); }
 
-.wk-foot { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--glass-edge); }
-.wk-foot p { margin: 0; }
 .wk-empty { margin: 24px 0 4px; }
 .tag.t-deep { background: var(--glacier-bg); color: var(--glacier-ink); border-color: var(--glacier-edge); }
 
@@ -681,9 +671,6 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
 .brand-mark { width: 30px; height: 30px; flex: none; border-radius: var(--r-xs); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); }
 @media (max-width: 599px) { .brand-mark { width: 26px; height: 26px; border-radius: 7px; } }
 
-/* first-run card folds away once the first sync lands */
-@keyframes fold-away { to { opacity: 0; transform: translateY(-8px) scale(.98); margin-bottom: -16px; max-height: 0; padding-top: 0; padding-bottom: 0; } }
-.first-run.leaving { overflow: hidden; max-height: 600px; animation: fold-away var(--t-slow) var(--ease-out) forwards; }
 
 /* ----------------------------------------------------------------------
    Custom dropdown (Deep Work "Counts toward"): popover on wide screens, bottom sheet on phones
@@ -780,8 +767,6 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .dw-for[hidden] { display: none; }
 
 /* "Desktop timer": opens the circle app (desktop/dash-focus.pyw) through the dashfocus: link */
-.dw-desk { margin-left: auto; display: inline-flex; align-items: center; text-decoration: none; }
-.dw-desk[hidden] { display: none; }
 
 /* daily target: pencil on the Study / Career cards opens a small sheet */
 .tg-edit {
@@ -837,14 +822,6 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 }
 
 /* focus session length: Free / 25m / 50m / 1h 30m, alert when reached */
-.dw-len { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.dw-len-btn {
-  min-height: 44px; min-width: 52px; padding: 0 16px; border-radius: var(--r-pill); cursor: pointer; font: inherit; font-size: var(--fs-body);
-  color: var(--ink-2); background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .1);
-}
-.dw-len-btn:hover { color: var(--ink-1); background: rgba(255, 255, 255, .08); }
-.dw-len-btn[aria-pressed="true"] { color: var(--on-light); background: var(--light); border-color: transparent; font-weight: 600; }
-.dw-len-btn:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
 
 .bd-move { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .bd-move:hover { color: var(--text); background: rgba(255, 255, 255, .08); }

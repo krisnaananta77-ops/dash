@@ -13,11 +13,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=45">
+<link rel="stylesheet" href="css/style.css?v=46">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=45","./js/alert.js":"./js/alert.js?v=45","./js/app.js":"./js/app.js?v=45","./js/charts.js":"./js/charts.js?v=45","./js/cloud-config.js":"./js/cloud-config.js?v=45","./js/cloud.js":"./js/cloud.js?v=45","./js/dump.js":"./js/dump.js?v=45","./js/export.js":"./js/export.js?v=45","./js/overview.js":"./js/overview.js?v=45","./js/planner.js":"./js/planner.js?v=45","./js/store.js":"./js/store.js?v=45","./js/terms.js":"./js/terms.js?v=45","./js/ui.js":"./js/ui.js?v=45"}}</script>
-<script type="module" src="js/app.js?v=45"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=46","./js/app.js":"./js/app.js?v=46","./js/charts.js":"./js/charts.js?v=46","./js/cloud-config.js":"./js/cloud-config.js?v=46","./js/cloud.js":"./js/cloud.js?v=46","./js/dump.js":"./js/dump.js?v=46","./js/export.js":"./js/export.js?v=46","./js/overview.js":"./js/overview.js?v=46","./js/planner.js":"./js/planner.js?v=46","./js/store.js":"./js/store.js?v=46","./js/terms.js":"./js/terms.js?v=46","./js/ui.js":"./js/ui.js?v=46"}}</script>
+<script type="module" src="js/app.js?v=46"></script>
 </head>
 <body>
 <a class="skip" href="#deep-work">Skip to focus timer</a>
@@ -54,18 +54,6 @@
       </div>
     </div>
 
-    <section class="card first-run" id="first-run" aria-labelledby="h-first" hidden>
-      <h2 id="h-first">Start here</h2>
-      <ol class="fr-steps">
-        <li data-step="log"><b>Start the focus timer</b></li>
-        <li data-step="log"><b>Stop it and save your time</b></li>
-        <li data-step="sync"><b>Sign in to use it on phone and PC</b></li>
-      </ol>
-      <div class="btn-row">
-        <a class="btn steel js-timer" href="#deep-work">Start the timer</a>
-        <a class="btn ghost" href="#account">Sign in</a>
-      </div>
-    </section>
 
     <div class="glow-row">
       <section class="glow g-deep lg" id="deep-work" aria-labelledby="h-deep">
@@ -75,13 +63,10 @@
         <a class="btn small dw-empty" id="dw-empty" href="#terms" hidden>Add your Study &amp; CV list</a>
         <p class="glow-num dw-time" id="dw-time" role="timer">0<span class="unit">h</span> 00<span class="unit">m</span> 00<span class="unit">s</span></p>
         <p class="dw-hint" id="dw-hint" aria-live="polite"></p>
-        <div class="dw-len" id="dw-len" role="group" aria-label="Session length"></div>
         <div class="dw-actions">
           <button type="button" class="btn dw-save" id="dw-log">Save time</button>
           <button type="button" class="link-btn" id="dw-reset">Reset</button>
-          <a class="link-btn dw-desk" id="dw-desk" href="dashfocus:open" title="Opens the circle timer on your desktop. Run desktop/dash-focus.pyw once first." hidden>Desktop timer</a>
         </div>
-        <p class="dw-today" id="dw-today"></p>
       </section>
       <section class="glow g-study c-study lg" aria-labelledby="h-g-study"><h2 id="h-g-study">Study</h2><div class="glow-foot" data-cat="study"></div></section>
       <section class="glow g-career c-career lg" aria-labelledby="h-g-career"><h2 id="h-g-career">Career</h2><div class="glow-foot" data-cat="career"></div></section>
@@ -110,11 +95,10 @@
     <section class="card area-chart lg" aria-labelledby="h-chart">
       <div class="card-head">
         <h2 id="h-chart">This week</h2>
-        <p class="wk-sum"><span id="week-total">Total 0 min</span><span class="hide-empty" id="week-peak" hidden></span><span class="wk-trend" id="week-trend" hidden></span></p>
+        <p class="wk-sum"><span id="week-total">Total 0 min</span><span class="wk-trend" id="week-trend" hidden></span></p>
       </div>
       <div class="chart-wrap hide-empty" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
       <p class="wk-empty only-empty muted">The chart fills in once you add time.</p>
-      <div class="wk-foot hide-empty" id="week-foot"></div>
     </section>
 
   </div>

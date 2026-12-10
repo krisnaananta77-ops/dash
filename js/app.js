@@ -5,7 +5,7 @@ import {
   mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms, normalizeDump,
 } from './store.js';
 import {
-  renderStreaks, renderSummary, renderByItem, renderWeekFoot, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
+  renderStreaks, renderSummary, renderByItem, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
 } from './ui.js';
 import { createCloud } from './cloud.js';
 import { renderAccount } from './account.js';
@@ -14,7 +14,6 @@ import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js
 import { initPlanner } from './planner.js';
 import { initTerms } from './terms.js';
 import { initDump } from './dump.js';
-import { unlockSound, askNotify, sessionAlert } from './alert.js';
 import { renderDayline, renderCatCards, renderTimeline, initDeepWork, initTargetEdit, fmtHMS } from './overview.js';
 
 const PAGE = 50;
@@ -277,7 +276,6 @@ export function render() {
   const removableIds = cloudOn ? new Set(all.filter((e) => !e.sample).map((e) => e.id)) : localIds;
   const empty = all.length === 0;
   document.body.classList.toggle('is-empty', empty);
-  renderFirstRun(empty);
 
   if (!state.day || state.day > today) state.day = today;
   const day = state.day;
@@ -290,14 +288,11 @@ export function render() {
   const deep = {};
   for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
   renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets, deep, empty });
-  const deepToday = (deep.study || 0) + (deep.career || 0);
-  deepWork?.setTodayDeep(deepToday ? `${fmtHM(deepToday)} logged ${day === today ? 'today' : 'this day'}` : '');
   renderTimeline($('timeline'), $('tl-count'), goals, day === today);
   renderStreaks($('streaks'), streaks(tracked, today));
   const sum = progressSummary(tracked, today);
   renderSummary($('summary'), sum);
   renderByItem($('by-item'), timeByItem(tracked, sum.monthFrom, today), 'No time this month yet.');
-  renderWeekFoot($('week-foot'), week);
   const trend = $('week-trend');
   const c = week.compare;
   trend.hidden = empty || c.lastMinutes === 0;
@@ -310,9 +305,6 @@ export function render() {
   renderHeatmap($('heatmap'), heatCells(tracked, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
   $('week-total').textContent = `Total ${fmtHM(week.totals.total)}`;
-  const peak = week.days.reduce((a, d) => (d.totals.total > (a ? a.totals.total : 0) ? d : a), null);
-  $('week-peak').hidden = !peak;
-  if (peak) $('week-peak').textContent = `Peak ${prettyDate(peak.date).split(' ')[0]}`;
 
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
@@ -337,34 +329,6 @@ export function render() {
     xl.disabled = !hasXlsx();
     xl.title = hasXlsx() ? '' : 'SheetJS failed to load';
   }
-}
-
-// ---------------------------------------------------------------- first-run card
-
-/** Steps tick off as they happen; the card leaves Overview for good once a session is logged and (if sync exists) synced. */
-const ONBOARD_KEY = 'dp.onboarded.v1';
-function renderFirstRun(empty) {
-  const card = $('first-run');
-  const logged = !empty || store.get(ONBOARD_KEY) === '1';
-  const syncReady = testMode || !cloud?.configured || signedIn();
-  if (logged && syncReady && !testMode) store.set(ONBOARD_KEY, '1');
-  const done = logged && syncReady;
-  if (done) {
-    // Finished while on screen (first sync just landed): fold the card away instead of a jump.
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!card.hidden && !card.classList.contains('leaving') && !reduce) {
-      card.classList.add('leaving');
-      card.addEventListener('animationend', () => { card.hidden = true; card.classList.remove('leaving'); }, { once: true });
-    } else if (!card.classList.contains('leaving')) card.hidden = true;
-    return;
-  }
-  card.classList.remove('leaving');
-  card.hidden = false;
-  card.querySelectorAll('[data-step="log"]').forEach((li) => li.classList.toggle('done', logged));
-  const syncStep = card.querySelector('[data-step="sync"]');
-  syncStep.hidden = testMode || !cloud?.configured;
-  syncStep.classList.toggle('done', signedIn());
-  $('h-first').textContent = logged ? 'One step left: sign in' : 'Start here';
 }
 
 // ---------------------------------------------------------------- sync badge and account card
@@ -725,29 +689,13 @@ export async function init() {
     onChange: () => render(),
   });
   deepWork = initDeepWork($('deep-work'), {
-    key: DEEP_KEY, store: syncedStore, local: store, getConfig: () => state.config,
-    onStartGesture: unlockSound,
-    onGoalPicked(m) { unlockSound(); if (m) askNotify(); },
-    onGoal({ minutes, label }) {
-      sessionAlert({ title: `${fmtHM(minutes)} focus session done`, body: `${label}. Open Dash to save it.` });
-      toast(`${fmtHM(minutes)} session done${label ? ` · ${label}` : ''}.`, 'ok', { label: 'Save time', ms: 15000, onClick: () => deepWork.save() });
-    },
+    key: DEEP_KEY, store: syncedStore, getConfig: () => state.config,
     // "Save time" opens the save popup with the session filled in; the user adds a topic or note and saves it there.
     onSave({ secs, minutes, target }) {
       const sheet = $('save-sheet');
       if (!sheet.open) sheet.showModal();
       quickAdd.fromTimer({ minutes: Math.min(minutes, 1440), time: fmtHMS(secs), label: deepWork.label(target), target });
     },
-  });
-  // The borderless circle timer (desktop/dash-focus.pyw) registers dashfocus: on Windows; phones never see the button.
-  $('dw-desk').hidden = !/Windows NT/.test(navigator.userAgent);
-  // Some Edge setups ignore the dashfocus: link without a word; if the page keeps focus, say where else to open it.
-  $('dw-desk').addEventListener('click', () => {
-    let left = false;
-    window.addEventListener('blur', () => { left = true; }, { once: true });
-    setTimeout(() => {
-      if (!left && document.hasFocus()) toast('Nothing opened? Open "Dash Focus timer" from the Start menu (run desktop\\dash-focus.pyw once first).');
-    }, 2500);
   });
   termsPanel = initTerms($('terms-body'), {
     getConfig: () => state.config,

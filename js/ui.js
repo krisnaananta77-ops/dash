@@ -86,17 +86,6 @@ export function vsLastWeek(delta, lastMinutes) {
   return `${delta > 0 ? '+' : '−'}${fmtHM(Math.abs(delta))} vs last week`;
 }
 
-/** Footer of the merged "This week" card: top subject and how many days had a session. */
-export function renderWeekFoot(root, r) {
-  clear(root);
-  const past = r.days.filter((d) => !d.future);
-  const active = past.filter((d) => d.totals.total > 0).length;
-  root.append(
-    el('p', {}, el('span', { class: 'muted', text: 'Top subject ' }), el('b', { text: r.topSubject ? r.topSubject.name : 'none yet' }), r.topSubject ? el('span', { class: 'muted', text: ` · ${fmtHM(r.topSubject.minutes)}` }) : null),
-    el('p', {}, el('span', { class: 'muted', text: 'Active days ' }), el('b', { text: `${active} of ${past.length}` })),
-  );
-}
-
 // ---------------------------------------------------------------- pending bar
 
 /** badge = {text, warn}; local = count of entries kept only in this browser (device-only and test modes). */
