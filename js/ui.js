@@ -17,6 +17,8 @@ export function el(tag, props = {}, ...kids) {
     if (v === undefined || v === null || v === false) continue;
     if (k === 'class') n.className = v;
     else if (k === 'text') n.textContent = v;
+    // CSSOM, not a style attribute: the page CSP has no 'unsafe-inline' for styles.
+    else if (k === 'style') n.style.cssText = v;
     else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else n.setAttribute(k, v === true ? '' : v);
   }

@@ -1,4 +1,6 @@
 /* Daily Progress. Mobile first; two columns from 900px. */
+/* Figtree (SIL OFL 1.1, fonts/OFL.txt), self-hosted: latin subset, variable weight */
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap; src: url("../fonts/figtree-latin-wght-normal.woff2") format("woff2"); }
 :root {
   color-scheme: dark;
   --bg: #0a0a0b; --surface: #131416; --text: #f2f3f5; --muted: #8d919a; --border: #26282d;
@@ -278,6 +280,7 @@ code { background: var(--tile); }
 }
 .cat-chips { --n: 2; }
 .cat-chips[data-cat=career] { --i: 1; }
+.input-switch { --n: 2; }
 .cat-chips .chip, .seg .chip { flex: 1 1 0; }
 .cat-chips .chip span, .cat-chips .chip input:checked + span, .seg .chip span, .seg .chip input:checked + span { position: relative; z-index: 1; padding: 0 6px; background: transparent; border-color: transparent; border-radius: var(--r-pill); color: var(--muted); white-space: nowrap; }
 .cat-chips .chip input:checked + span, .seg .chip input:checked + span { font-weight: 600; color: var(--text); }

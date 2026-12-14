@@ -3,6 +3,7 @@
 // so a deploy never mixes a new page with old scripts. Usage: node scripts/bump-version.js
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,5 +21,9 @@ let html = readFileSync(htmlPath, 'utf8')
 html = /<script type="importmap">.*?<\/script>/.test(html)
   ? html.replace(/<script type="importmap">.*?<\/script>/, map)
   : html.replace(/<script type="module" src="js\/app\.js/, `${map}\n<script type="module" src="js/app.js`);
+// The CSP allows the inline import map by its hash; the map changes with every bump, so the hash does too.
+const inline = html.match(/<script type="importmap">(.*?)<\/script>/)[1];
+const hash = createHash('sha256').update(inline, 'utf8').digest('base64');
+html = html.replace(/'sha256-[^']*'/, `'sha256-${hash}'`);
 writeFileSync(htmlPath, html);
 console.log(`version ${n}: sw.js dp-v${n}, index.html ?v=${n}`);
