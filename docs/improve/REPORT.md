@@ -1,6 +1,6 @@
 # Dash improve report, 2026-12-14 (v46 → v48)
 
-**Result:** 13 of 16 audit items fixed in 11 commits (`e50bddf`..`d611b8c`); live at https://krisnaananta77-ops.github.io/dash/ after push.
+**Result:** 13 of 16 audit items fixed in 11 commits (`e50bddf`..`d611b8c`); pushed as `8918ded`, live at https://krisnaananta77-ops.github.io/dash/ (v48).
 
 ## Numbers
 
@@ -38,7 +38,9 @@ Not changed (on purpose): CSS split (no real cost found), `store.js`, data contr
 
 ## Not checked
 
-Real Android phone and PWA install, sync between two real devices, sign-in by email link end to end, the live site after deploy (pending push), CI's first run.
+Real Android phone and PWA install, sync between two real devices, sign-in by email link end to end.
+
+Live check (fresh Edge, 412 px, after deploy): v48 served, tab labels show, add entry works, Sync sign-in card loads, no console or CSP errors, hosts github.io + cdnjs + Supabase only. CI first run: green (229/229, validate OK); it warns that `actions/checkout@v4` and `setup-node@v4` run on Node 20, which GitHub is retiring.
 
 ## Krisna must do
 
