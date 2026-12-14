@@ -405,6 +405,34 @@ t('timeByItem: sums per subject/activity in range, most first', () => {
   assert.deepEqual(S.timeByItem(es, '2026-12-01', '2026-12-05'), [
     { category: 'career', name: 'cv', minutes: 120 }, { category: 'study', name: 'Loss Models', minutes: 90 }]);
 });
+t('weeklyReview: same days as last week, per category, top movers, active days', () => {
+  // today Sat 2026-12-05: this week Mon 30 Nov..Sat 5 Dec, last week Mon 23..Sat 28 Nov
+  const r = S.weeklyReview(fixtureData().entries, '2026-12-05');
+  assert.equal(r.from, '2026-11-30'); assert.equal(r.lastFrom, '2026-11-23'); assert.equal(r.lastTo, '2026-11-28'); assert.equal(r.days, 6);
+  assert.deepEqual(r.rows, [{ category: 'study', now: 345, last: 50, delta: 295 }, { category: 'career', now: 75, last: 0, delta: 75 }]);
+  assert.deepEqual(r.total, { now: 420, last: 50, delta: 370 });
+  // exercise is left out; Sun 29 Nov (exercise) is outside last week's same days anyway
+  assert.deepEqual(r.activeDays, { now: 4, last: 1 });
+  assert.deepEqual(r.moved.map((m) => [m.name, m.delta]), [['Loss Models', 180], ['Life Insurance', 90], ['Differential Equations', 75]]);
+});
+
+t('weeklyReview: drops, ties by name, Monday window, empty data', () => {
+  const E = (date, minutes, subject, category = 'study') => ({ id: date + minutes + subject, date, category, minutes, ...(category === 'career' ? { activity: subject } : { subject }) });
+  const es = [E('2026-11-23', 90, 'B'), E('2026-11-23', 30, 'A'), E('2026-11-30', 30, 'B'), E('2026-11-24', 60, 'cv', 'career'), E('2026-12-01', 60, 'cv', 'career')];
+  const mon = S.weeklyReview(es, '2026-11-30');
+  assert.equal(mon.days, 1); assert.equal(mon.lastTo, '2026-11-23');
+  assert.deepEqual(mon.total, { now: 30, last: 120, delta: -90 });
+  assert.deepEqual(mon.moved.map((m) => [m.name, m.delta]), [['B', -60], ['A', -30]]);
+  // Tuesday: cv is 60 both weeks, so it did not move and is not listed
+  const tue = S.weeklyReview(es, '2026-12-01');
+  assert.deepEqual(tue.rows[1], { category: 'career', now: 60, last: 60, delta: 0 });
+  assert.ok(!tue.moved.some((m) => m.name === 'cv'));
+  const tie = S.weeklyReview([E('2026-11-30', 30, 'Zeta'), E('2026-11-30', 30, 'Alpha')], '2026-11-30');
+  assert.deepEqual(tie.moved.map((m) => m.name), ['Alpha', 'Zeta']);
+  const none = S.weeklyReview([], '2026-12-05');
+  assert.deepEqual(none.total, { now: 0, last: 0, delta: 0 }); assert.deepEqual(none.moved, []); assert.deepEqual(none.activeDays, { now: 0, last: 0 });
+});
+
 t('progressSummary: week vs same days last week, best day, 30-day average', () => {
   const E = (date, minutes) => ({ id: date + minutes, date, category: 'study', minutes, subject: 'X' });
   // today Sat 2026-12-05; week starts Mon 2026-11-30

@@ -112,6 +112,30 @@ main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 40px; }
 .by-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .by-row.c-career .by-bar i { background: color-mix(in srgb, var(--accent) 55%, #9fd3e6); }
 @media (max-width: 420px) { .sum-tile { padding: 12px 10px 10px; } .sum-n { font-size: var(--fs-lg); } }
+/* weekly review (Progress): Study and Career vs the same days last week, then what moved most */
+.rv-range { margin: 0; font-size: var(--fs-body); color: var(--muted); }
+.rv-body { display: grid; gap: 24px; }
+@media (min-width: 900px) { .rv-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; } }
+.rv-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rv-tile { display: grid; gap: 2px; padding: 16px; border-radius: var(--r-sm); background: var(--tile); min-width: 0; }
+.rv-l { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; }
+.rv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--study); }
+.c-career .rv-dot { background: var(--career); }
+.rv-n { margin-top: 4px; font-size: var(--fs-xl); line-height: 1.15; }
+.rv-d { font-size: var(--fs-sm); color: var(--ink-2); }
+.rv-tile.up .rv-d, .rv-delta { color: var(--exercise-ink); }
+.rv-tile.down .rv-d, .rv-delta.down { color: var(--err); }
+.rv-s { font-size: var(--fs-xs); color: var(--muted); }
+.rv-foot { margin: 12px 0 0; font-size: var(--fs-body); }
+.rv-foot b { font-weight: 500; }
+.rv-moved h3.sub { margin-top: 0; }
+.rv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 4.5rem; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--border); }
+.rv-row:last-child { border-bottom: 0; }
+.rv-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-from { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+.rv-delta { font-weight: 500; text-align: right; }
+.rv-none { margin: 0; }
+@media (max-width: 420px) { .rv-tile { padding: 12px; } .rv-n { font-size: var(--fs-lg); } .rv-from { display: none; } }
 .insights p { margin-bottom: 4px; }
 .delta { color: var(--muted); }
 

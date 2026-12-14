@@ -711,6 +711,51 @@ export function progressSummary(entries, today) {
   };
 }
 
+/**
+ * Weekly review: this week so far vs the same days of last week (Mon..today vs Mon..same weekday),
+ * the same days as weekReport().compare and progressSummary().week.
+ * cats = categories to show. Items are study subjects and career activities; `moved` lists the ones whose
+ * minutes changed most (largest absolute change first, then name), at most `limit`.
+ */
+export function weeklyReview(entries, today, { cats = ['study', 'career'], limit = 3 } = {}) {
+  const from = weekStart(today);
+  const k = dayNumber(today) - dayNumber(from);
+  const lastFrom = addDays(from, -7);
+  const lastTo = addDays(lastFrom, k);
+  const inNow = (d) => d >= from && d <= today;
+  const inLast = (d) => d >= lastFrom && d <= lastTo;
+  const rows = cats.map((category) => ({ category, now: 0, last: 0 }));
+  const byCat = new Map(rows.map((r) => [r.category, r]));
+  const items = new Map();
+  const daysNow = new Set();
+  const daysLast = new Set();
+  for (const e of entries) {
+    const row = byCat.get(e.category);
+    if (!row || !(e.minutes > 0)) continue;
+    const side = inNow(e.date) ? 'now' : inLast(e.date) ? 'last' : null;
+    if (!side) continue;
+    row[side] += e.minutes;
+    (side === 'now' ? daysNow : daysLast).add(e.date);
+    const name = e.category === 'study' ? e.subject : e.category === 'career' ? e.activity : e.type;
+    if (!name) continue;
+    const key = `${e.category}:${name}`;
+    const it = items.get(key) || { category: e.category, name, now: 0, last: 0 };
+    it[side] += e.minutes;
+    items.set(key, it);
+  }
+  for (const r of rows) r.delta = r.now - r.last;
+  const now = rows.reduce((a, r) => a + r.now, 0);
+  const last = rows.reduce((a, r) => a + r.last, 0);
+  const moved = [...items.values()].map((it) => ({ ...it, delta: it.now - it.last })).filter((it) => it.delta !== 0)
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).slice(0, limit);
+  return {
+    from, to: today, lastFrom, lastTo, days: k + 1,
+    total: { now, last, delta: now - last },
+    rows, moved,
+    activeDays: { now: daysNow.size, last: daysLast.size },
+  };
+}
+
 export function dayTotals(entries, date) {
   return totalsByDate(entries.filter((e) => e.date === date)).get(date) || zeroTotals();
 }

@@ -1,11 +1,11 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
-  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, weekReport, streaks,
+  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, weekReport, weeklyReview, streaks,
   heatCells, progressSummary, timeByItem, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
   mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms, normalizeDump,
 } from './store.js';
 import {
-  renderStreaks, renderSummary, renderByItem, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet,
+  renderStreaks, renderSummary, renderReview, renderByItem, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet, UI_CATS,
 } from './ui.js';
 import { createCloud } from './cloud.js';
 import { renderAccount } from './account.js';
@@ -294,6 +294,7 @@ export function render() {
   renderStreaks($('streaks'), streak);
   const sum = progressSummary(tracked, today);
   renderSummary($('summary'), sum);
+  renderReview($('review'), $('rv-range'), weeklyReview(tracked, today, { cats: UI_CATS }));
   renderByItem($('by-item'), timeByItem(tracked, sum.monthFrom, today), 'No time this month yet.');
   const trend = $('week-trend');
   const c = week.compare;

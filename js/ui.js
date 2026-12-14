@@ -59,13 +59,41 @@ export function renderSummary(root, s) {
   );
 }
 
+/** "Loss Models", "CV", "Case competition": the same names the "This month by subject" list uses. */
+function itemName(category, raw0) {
+  const raw = category === 'career' ? niceName(raw0) : raw0;
+  return raw.length <= 3 ? raw.toUpperCase() : raw[0].toUpperCase() + raw.slice(1);
+}
+
+/** Weekly review card (store.js weeklyReview): Study and Career vs the same days last week, what moved most, active days. */
+export function renderReview(root, rangeEl, r) {
+  clear(root);
+  const first = WEEKDAY_NAMES[0];
+  const lastDay = WEEKDAY_NAMES[r.days - 1];
+  rangeEl.textContent = r.days === 1 ? `${first} only, both weeks` : `${first}–${lastDay}, both weeks`;
+  const tiles = el('ul', { class: 'rv-tiles' }, r.rows.map((row) => el('li', { class: `rv-tile c-${row.category}${row.delta > 0 ? ' up' : row.delta < 0 ? ' down' : ''}` },
+    el('span', { class: 'rv-l' }, el('i', { class: 'rv-dot', 'aria-hidden': 'true' }), CAT_LABEL[row.category]),
+    el('span', { class: 'rv-n', text: fmtHM(row.now) }),
+    el('span', { class: 'rv-d', text: vsLastWeek(row.delta, row.last) }),
+    el('span', { class: 'rv-s', text: `last week ${fmtHM(row.last)}` }))));
+  const moved = el('div', { class: 'rv-moved' }, el('h3', { class: 'sub', text: 'Moved most' }),
+    r.moved.length
+      ? el('ul', { class: 'rv-list' }, r.moved.map((m) => el('li', { class: `rv-row c-${m.category}` },
+        el('span', { class: 'rv-name' }, el('i', { class: 'rv-dot', 'aria-hidden': 'true' }), itemName(m.category, m.name)),
+        el('span', { class: 'rv-from', text: `${fmtHM(m.last)} → ${fmtHM(m.now)}` }),
+        el('b', { class: `rv-delta${m.delta < 0 ? ' down' : ''}`, text: `${m.delta > 0 ? '+' : '−'}${fmtHM(Math.abs(m.delta))}` }))))
+      : el('p', { class: 'muted rv-none', text: 'Nothing changed yet this week.' }));
+  const foot = el('p', { class: 'rv-foot' }, el('span', { class: 'muted', text: 'Active days ' }), el('b', { text: `${r.activeDays.now} of ${r.days}` }),
+    el('span', { class: 'muted', text: ` · last week ${r.activeDays.last} of ${r.days}` }));
+  root.append(el('div', { class: 'rv-main' }, tiles, foot), moved);
+}
+
 export function renderByItem(root, rows, emptyText) {
   clear(root);
   if (!rows.length) { root.append(el('p', { class: 'empty muted', text: emptyText })); return; }
   const top = rows[0].minutes;
   for (const r of rows.slice(0, 8)) {
-    const raw = r.category === 'career' ? niceName(r.name) : r.name;
-    const name = raw.length <= 3 ? raw.toUpperCase() : raw[0].toUpperCase() + raw.slice(1);
+    const name = itemName(r.category, r.name);
     root.append(el('li', { class: `by-row c-${r.category}` },
       el('span', { class: 'by-name' }, el('span', { class: 'by-cat', text: CAT_LABEL[r.category] }), ` ${name}`),
       el('b', { class: 'by-n', text: fmtHM(r.minutes) }),
