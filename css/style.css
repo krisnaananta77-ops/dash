@@ -24,7 +24,7 @@
   --field: rgba(255, 255, 255, .04); --tile: rgba(255, 255, 255, .035);
   --card-0: #111317; --card-1: #16191e; --card-edge: rgba(255, 255, 255, .07);
   --ink-1: #eef1f5; --ink-2: rgba(238, 241, 245, .72); --ink-3: rgba(238, 241, 245, .56);
-  --light: #e4e8ee; --light-hi: var(--light-hi); --on-light: #0e1116; --focus-tint: #a9b6c8;
+  --light: #e4e8ee; --light-hi: #f6f8fb; --on-light: #0e1116; --focus-tint: #a9b6c8;
   /* frost white: the neutral highlight for ticks and today's day */
   --frost: #e3e9f1; --frost-hi: #f8fafc; --frost-edge: rgba(255, 255, 255, .55); --frost-ink: #0e1014;
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%238d919a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
