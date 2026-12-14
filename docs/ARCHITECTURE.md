@@ -87,7 +87,6 @@ flowchart TB
 | Plan (tasks, weekly goals) | `dp.plan.v1` | `user_state.planner` | Plan view |
 | Personal lists + **daily targets** | `dp.terms.v1` | inside `user_state.planner.terms` | Input > Study & CV, the pencil on Study/Career cards |
 | Brain dump (max 5 items) | `dp.dump.v1` | inside `user_state.planner.dump` | Brain dump bar on Today |
-| Focus session length (Free/25/50/90 min) | `dp.focus.len.v1` | none (per device) | Length buttons on the Focus timer |
 | Focus timer `{date, secs, since, target}` | `dp.deep.v1` | `user_state.deep` | Focus timer card, desktop circle |
 | Shared defaults (targets, subjects, aliases) | fetched `data/config.json` | none | edit the repo file |
 
@@ -119,7 +118,7 @@ sequenceDiagram
 
 `desktop/dash-focus.pyw` (Python 3.13, tkinter, Pillow). Electron was dropped because Smart App Control blocks it.
 
-- First run registers the `dashfocus:` link under `HKCU\Software\Classes\dashfocus`. The "Desktop timer" button in Dash opens that link.
+- First run registers the `dashfocus:` link under `HKCU\Software\Classes\dashfocus`. Dash no longer links to it (v46); open it from the Start menu.
 - It signs in with the same Supabase account (email link) and reads/writes only `user_state.deep`, every 10 s.
 - Its data and `errors.log` live in `%APPDATA%\DashFocus`.
 - It shows time only. Saving the time stays in Dash.
@@ -132,10 +131,13 @@ sequenceDiagram
 
 `css/style.css` `:root` holds the scales. Use them for new UI instead of raw values:
 
+- Font: Figtree, self-hosted (`fonts/figtree-latin-wght-normal.woff2`, SIL OFL, latin subset, variable weight). Weights 400 and 500, 600 at most. Numbers use tabular figures.
 - Type: `--fs-xs` .75, `--fs-sm` .85, `--fs-body` .95, `--fs-base` 1, `--fs-md` 1.2, `--fs-lg` 1.35, `--fs-xl` 1.7 rem. Big numbers use their own `clamp()`.
-- Radius: `--r-sm` 12, `--r-md` 20, `--r-lg` 28 px, `--r-pill`. Sizes of 8 px and below stay tied to the element (bars, ticks).
-- Motion: `--t-fast` .15s, `--t-med` .25s, `--t-slow` .3s. All motion stops under `prefers-reduced-motion`.
-- Colour (Today cards): one dark surface `--card-0`/`--card-1`, off-white ink `--ink-1/2/3` (never pure white), and the card's `--tint` (Study, Career, Focus) used only for the title dot, the progress bar and a ~9% corner tint.
+- Spacing: 4 px grid. Sections 24 px apart on phones, 32 px from 900 px.
+- Radius: `--r-xs` 8, `--r-sm` 12, `--r-md` 16, `--r-lg` 20 px, `--r-pill` only for toggles and the dock.
+- Motion: one curve `--ease-out`; `--t-fast` .15s, `--t-med` .25s, `--t-slow` .3s. All motion stops under `prefers-reduced-motion`.
+- Colour: dark only. Neutral surfaces (`--card-0`/`--card-1`, `--tile`), off-white ink `--ink-1/2/3`. One accent, glacier blue `--accent` (timer, sync state, heatmap). Categories: Study blue `--study`, Career lamp amber `--career`, used only as a dot, a bar or a chart series.
+- Tap targets are at least 44 px.
 
 ## 8. Shipping a change
 
@@ -144,3 +146,6 @@ sequenceDiagram
 3. Bump the version everywhere: `CACHE = 'dp-vNN'` in `sw.js`, and `?v=NN` in `index.html` (`scripts/bump-version.js`).
 4. Check the desktop and the phone width (412 px).
 5. Push to `main`. GitHub Pages deploys. Open apps update when hidden or on Reload.
+6. CI (`.github/workflows/ci.yml`) runs the tests and `validate.js` on every push and pull request.
+
+The page has a Content-Security-Policy `<meta>`: scripts from self and cdnjs (plus the import map by its sha256, which `bump-version.js` rewrites), `connect-src` self and the Supabase URL, no inline styles (set styles through `el.style`, never a `style` attribute).
