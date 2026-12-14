@@ -75,14 +75,26 @@ export function renderWeekChart(canvas, report, dailyTarget) {
 // ---------------------------------------------------------------- heatmap
 
 const LEGEND = [['0', '0'], ['Under 2h', '1'], ['2–4h', '2'], ['4–6h', '3'], ['6–8h', '4'], ['8h+', '5']];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** One label per column where a month starts; the first column names its month unless the next column starts one. */
+function monthLabels(cells) {
+  const cols = Math.max(...cells.map((c) => c.col)) + 1;
+  const out = Array(cols).fill('');
+  for (const c of cells) if (c.date.endsWith('-01')) out[c.col] = MONTHS[+c.date.slice(5, 7) - 1];
+  const first = cells.find((c) => c.col === 0);
+  if (first && !out[0] && !out[1]) out[0] = MONTHS[+first.date.slice(5, 7) - 1];
+  return out;
+}
 
 const heatText = (c) => `${c.date}: ${c.total ? fmtHM(c.total) : 'no time'}`;
 
 /** cells = heatCells(...) (col-major, 7 rows). */
 export function renderHeatmap(root, cells, targetSum) {
-  const keepScroll = root.querySelector('.heat')?.scrollLeft;
+  const old = root.querySelector('.heat');
+  const keepScroll = old?.clientWidth ? old.scrollLeft : undefined;
   clear(root);
-  const grid = el('div', { class: 'heat-grid', role: 'grid', 'aria-label': 'Learning time per day, last 12 weeks. Arrow keys move between days.' });
+  const grid = el('div', { class: 'heat-grid', role: 'group', 'aria-label': 'Learning time per day, last 12 weeks. Arrow keys move between days.' });
   const detail = el('p', { class: 'heat-detail muted', 'aria-live': 'polite', text: '' });
   const btns = new Map();
   const live = cells.filter((c) => !c.future);
@@ -110,9 +122,13 @@ export function renderHeatmap(root, cells, targetSum) {
     t.tabIndex = -1; next.tabIndex = 0; next.focus();
   });
   const rowLabels = el('div', { class: 'heat-rows', 'aria-hidden': 'true' }, WEEKDAY_NAMES.map((n, i) => el('span', { text: i % 2 === 0 ? n : '' })));
-  const legend = el('ul', { class: 'heat-legend' }, LEGEND.map(([range, lvl]) => el('li', {}, el('span', { class: `swatch l${lvl}` }), ` ${range}`)));
-  const heat = el('div', { class: 'heat' }, rowLabels, grid);
+  const legend = el('p', { class: 'heat-legend', role: 'img', 'aria-label': `Colour scale, less to more: ${LEGEND.map(([r]) => r).join(', ')}` },
+    el('span', { class: 'lg-l', text: 'Less' }), LEGEND.map(([range, lvl]) => el('span', { class: `swatch l${lvl}`, title: range })), el('span', { class: 'lg-r', text: 'More' }));
+  const months = el('div', { class: 'heat-months', 'aria-hidden': 'true' }, monthLabels(cells).map((m) => el('span', { text: m })));
+  const heat = el('div', { class: 'heat' }, rowLabels, el('div', { class: 'heat-main' }, months, grid));
   root.append(heat, detail, legend);
   // On phones the grid scrolls inside the card: open at the newest weeks (right edge) and keep the position on re-render.
-  heat.scrollLeft = keepScroll ?? heat.scrollWidth;
+  // The Progress view may be hidden now (no width yet): scroll once it is first laid out.
+  if (keepScroll !== undefined) heat.scrollLeft = keepScroll;
+  else new ResizeObserver((_, ro) => { if (heat.clientWidth) { heat.scrollLeft = heat.scrollWidth; ro.disconnect(); } }).observe(heat);
 }
