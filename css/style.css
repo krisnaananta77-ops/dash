@@ -5,11 +5,11 @@
   color-scheme: dark;
   --bg: #0a0a0b; --surface: #131416; --text: #f2f3f5; --muted: #8d919a; --border: #26282d;
   --accent: #8ecae6; --on-accent: #06202b;
-  /* glacier blue: the one accent (timer, sync state, checks); career keeps its own category colour */
+  /* glacier blue: the one accent (timer, sync state, checks). Categories: study blue, career lamp amber */
   --glacier: #8ecae6; --glacier-hi: #d6eef8; --glacier-ink: #c4e6f5; --glacier-bg: rgba(142, 202, 230, .12); --glacier-edge: rgba(142, 202, 230, .45); --on-glacier: #06202b;
-  --study: #7fa6e8; --exercise: #5fd3a6; --career: #8ecae6;
-  --study-ink: #b3cbf3; --exercise-ink: #92e6c5; --career-ink: #c4e6f5;
-  --study-bg: rgba(127, 166, 232, .14); --exercise-bg: rgba(95, 211, 166, .14); --career-bg: rgba(142, 202, 230, .14);
+  --study: #7fa6e8; --exercise: #5fd3a6; --career: #d9b27c;
+  --study-ink: #b3cbf3; --exercise-ink: #92e6c5; --career-ink: #efd6b0;
+  --study-bg: rgba(127, 166, 232, .14); --exercise-bg: rgba(95, 211, 166, .14); --career-bg: rgba(217, 178, 124, .14);
   --track: #212329; --ring: #a9bcd8;
   --warn-bg: #0d2430; --warn-fg: #c4e6f5; --err: #ff8a80; --err-bg: #3a1716;
   --font: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
