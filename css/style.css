@@ -304,7 +304,7 @@ code { background: var(--tile); }
   background: rgba(20, 22, 26, .82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   box-shadow: inset 0 0 0 1px var(--card-edge), 0 8px 24px rgba(0, 0, 0, .4);
 }
-.dock-bar { display: grid; grid-template-columns: repeat(4, 76px); padding: var(--pad); --i: 0; }
+.dock-bar { display: grid; grid-template-columns: repeat(4, 112px); padding: var(--pad); --i: 0; }
 .dock-bar:has([data-view=planner][aria-current]) { --i: 1; }
 .dock-bar:has([data-view=goals][aria-current]) { --i: 2; }
 .dock-bar:has([data-view=log][aria-current]) { --i: 3; }
@@ -315,18 +315,18 @@ code { background: var(--tile); }
   background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
   transform: translateX(calc(var(--i) * 100%));
 }
-.dock-bar .tab { z-index: 1; display: grid; place-items: center; min-height: 44px; border-radius: calc(var(--h) / 2 - var(--pad)); }
+.dock-bar .tab { z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font: 500 var(--fs-sm)/1 var(--font); color: var(--ink-2); border-radius: calc(var(--h) / 2 - var(--pad)); }
 .dock-bar .tab:hover, .dock-bar .tab[aria-current=page] { color: var(--text); }
-.dock-bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 860px) { .dock-bar { grid-template-columns: repeat(4, 64px); } }
+.dock-bar svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 860px) { .dock-bar { grid-template-columns: repeat(4, 100px); } }
 @media (max-width: 700px) {
   .dock {
     --h: 64px; --pad: 6px; position: fixed; z-index: 15; gap: 12px; justify-self: stretch;
     left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
   }
   .dock-bar { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); box-shadow: inset 0 0 0 1px var(--card-edge), 0 12px 32px rgba(0, 0, 0, .5); }
-  .dock-bar .tab { min-height: 52px; }
-  .dock-bar svg { width: 26px; height: 26px; }
+  .dock-bar .tab { min-height: 52px; flex-direction: column; gap: 4px; font-size: var(--fs-xs); }
+  .dock-bar svg { width: 22px; height: 22px; }
   main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
