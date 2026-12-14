@@ -283,13 +283,15 @@ export function render() {
   const totals = dayTotals(tracked, day);
   const goals = dayGoals(day);
   const done = goals.filter((g) => g.state === 'done').length;
-  renderDayline({ num: $('day-num'), mon: $('day-mon'), label: $('day-label'), goals: $('goals-done'), next: $('day-next') }, { day, today, done, total: goals.length });
   const week = weekReport(tracked, today, today, config);
+  const streak = streaks(tracked, today);
+  renderDayline({ num: $('day-num'), mon: $('day-mon'), status: $('day-status'), next: $('day-next') },
+    { day, today, done, total: goals.length, minutes: totals.total, week: week.totals.total, streak: streak.study.current });
   const deep = {};
   for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
   renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets, deep, empty });
   renderTimeline($('timeline'), $('tl-count'), goals, day === today);
-  renderStreaks($('streaks'), streaks(tracked, today));
+  renderStreaks($('streaks'), streak);
   const sum = progressSummary(tracked, today);
   renderSummary($('summary'), sum);
   renderByItem($('by-item'), timeByItem(tracked, sum.monthFrom, today), 'No time this month yet.');
@@ -465,7 +467,7 @@ function startCharts() {
 // ---------------------------------------------------------------- top tabs (Overview, Planner, Projects, Goals)
 
 const VIEW_KEY = 'dp.view.v1';
-const VIEW_TITLES = { overview: 'Today', planner: 'Plan your week', log: 'Input your time', goals: 'Your progress' };
+const VIEW_TITLES = { overview: 'Today', planner: 'Plan', log: 'Input', goals: 'Progress' };
 const LOG_HASHES = ['#data', '#account', '#terms'];
 
 // Input page switch: History | Study & CV (the lists behind the Focus timer).

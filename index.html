@@ -46,7 +46,7 @@
   <div class="view" data-view="overview">
     <div class="dayline" id="today">
       <div class="datebox"><b id="day-num"></b><span id="day-mon"></span></div>
-      <p class="day-goals"><span class="muted" id="day-label">Today's goals</span> <b id="goals-done">0/0</b> done</p>
+      <p class="day-goals" id="day-status" aria-live="polite"></p>
       <div class="day-nav">
         <button type="button" class="btn icon round" id="day-prev" aria-label="Previous day"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg></button>
         <button type="button" class="btn icon round" id="day-next" aria-label="Next day"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
@@ -86,8 +86,8 @@
 
     <section class="card area-timeline lg" aria-labelledby="h-timeline">
       <div class="card-head">
-        <h2 id="h-timeline">Today's plan <span class="head-sub" id="tl-count">0 tasks for today</span></h2>
-        <button type="button" class="btn steel small js-goto" data-goto="planner">Plan my day</button>
+        <h2 id="h-timeline">Today's plan <span class="head-sub" id="tl-count">0 tasks</span></h2>
+        <button type="button" class="btn steel small js-goto" data-goto="planner">Open Plan</button>
       </div>
       <ul class="tl" id="timeline"></ul>
     </section>

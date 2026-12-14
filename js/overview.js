@@ -6,11 +6,16 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 // ---------------------------------------------------------------- day row + hero status
 
-export function renderDayline(els, { day, today, done, total }) {
+/** One status line: time on the day, plan tasks done, and (for today) the week total and the Study streak. */
+export function renderDayline(els, { day, today, done, total, minutes, week, streak }) {
   els.num.textContent = String(+day.slice(8, 10));
   els.mon.textContent = MONTHS[+day.slice(5, 7) - 1];
-  els.label.textContent = day === today ? "Today's goals" : `${WEEKDAY_NAMES[weekdayIndex(day)]} goals`;
-  els.goals.textContent = `${done}/${total}`;
+  const isToday = day === today;
+  const parts = [[fmtHM(minutes), isToday ? ' today' : ` on ${WEEKDAY_NAMES[weekdayIndex(day)]}`]];
+  if (total) parts.push([`${done}/${total}`, ' tasks done']);
+  if (isToday && week) parts.push([fmtHM(week), ' this week']);
+  if (isToday && streak > 1) parts.push([`${streak} days`, ' Study streak']);
+  clear(els.status).append(...parts.flatMap(([b, t], i) => [i ? el('span', { class: 'sep', 'aria-hidden': 'true', text: ' · ' }) : '', el('span', { class: 'part' }, el('b', { text: b }), t)]));
   els.next.disabled = day >= today;
 }
 
@@ -65,7 +70,7 @@ const ICON = {
 /** items = [{category, text, state:'done'|'part'|'todo', note}] */
 export function renderTimeline(root, countEl, items, isToday) {
   clear(root);
-  countEl.textContent = `${items.length} ${items.length === 1 ? 'task' : 'tasks'} for ${isToday ? 'today' : 'this day'}`;
+  countEl.textContent = `${items.length} ${items.length === 1 ? 'task' : 'tasks'}`;
   if (!items.length) { root.append(el('li', { class: 'empty', text: 'Nothing planned. Add a task in Plan.' })); return; }
   for (const it of items) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
