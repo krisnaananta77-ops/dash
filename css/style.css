@@ -420,6 +420,7 @@ input[type=text]:focus, input[type=date]:focus, input[type=search]:focus, select
 .search-box svg { position: absolute; left: 13px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
 .search-box input { padding-left: 38px; }
 .log-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-bottom: 4px; }
+.log-meta:has(#log-count:empty):has(#flt-clear[hidden]) { display: none; }
 .log-meta p { margin: 0; }
 .log-meta .btn[hidden] { display: none; }
 @media (min-width: 701px) { .fld-sort { display: none; } }
@@ -479,7 +480,7 @@ input[type=text].pl-target { width: 4.6rem; min-height: 44px; padding: 4px 8px; 
 .pl-day.all-done .pl-day-c { color: var(--text); font-weight: 600; }
 
 /* ----------------------------------------------------------------------
-   Overview, after the reference: title row, day row, glowing cards
+   Overview, after the reference: title row, day row, stat cards
    ---------------------------------------------------------------------- */
 body:not([data-active=overview]) .only-overview { display: none !important; }
 .hero-title { min-width: 0; }
@@ -499,34 +500,32 @@ body:not([data-active=overview]) .only-overview { display: none !important; }
 .btn.round svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 600px) { .dayline { gap: 12px; } .day-goals { font-size: var(--fs-base); } .btn.round { width: 44px; height: 44px; } .datebox { width: 60px; height: 60px; } }
 
-/* glowing cards */
-.glow-row { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 600px) { .glow-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* stat cards: Focus timer, Study, Career */
+.stat-row { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 600px) { .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 600px) and (max-width: 999px) { .g-deep { grid-column: 1 / -1; } }
-@media (min-width: 1000px) { .glow-row { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); } }
-.glow {
+@media (min-width: 1000px) { .stat-row { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); } }
+.stat {
   position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 232px; padding: 24px; border-radius: var(--r-lg);
   border: 1px solid var(--card-edge); color: var(--ink-1);
-  /* the tint is the card's category colour at ~9%, low in one corner: enough to tell cards apart, never a flare */
   background:
-    radial-gradient(110% 80% at 100% 100%, color-mix(in srgb, var(--tint) 9%, transparent), transparent 62%),
     linear-gradient(180deg, var(--card-1), var(--card-0));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
   transition: border-color var(--t-slow) ease;
 }
-.glow h2 { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink-1); font-size: var(--fs-lg); font-weight: 400; }
+.stat h2 { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink-1); font-size: var(--fs-lg); font-weight: 400; }
 .g-study h2::before, .g-career h2::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); }
-.glow-foot { position: relative; z-index: 1; margin-top: auto; }
-.glow-num { position: relative; z-index: 1; margin: 0; font-size: clamp(2.6rem, 4vw, 3.4rem); font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
-.glow-num .unit { font-size: var(--fs-base); font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
-.glow-sub { margin: 0 0 8px; font-size: var(--fs-body); color: var(--ink-2); }
-.glow-bar { display: block; height: 6px; margin-top: 16px; border-radius: 3px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.stat-foot { position: relative; z-index: 1; margin-top: auto; }
+.stat-num { position: relative; z-index: 1; margin: 0; font-size: clamp(2.6rem, 4vw, 3.4rem); font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
+.stat-num .unit { font-size: var(--fs-base); font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
+.stat-sub { margin: 0 0 8px; font-size: var(--fs-body); color: var(--ink-2); }
+.stat-bar { display: block; height: 6px; margin-top: 16px; border-radius: 3px; background: rgba(255, 255, 255, .07); overflow: hidden; }
 /* the fill is full width and slides in with transform (compositor only, smooth at 120 Hz); --w is set by overview.js */
-.glow-bar .fill { display: block; width: 100%; height: 100%; border-radius: 3px; background: var(--tint); transform: translateX(calc(var(--w, 0%) - 100%)); }
+.stat-bar .fill { display: block; width: 100%; height: 100%; border-radius: 3px; background: var(--tint); transform: translateX(calc(var(--w, 0%) - 100%)); }
 .g-deep { --tint: var(--focus-tint); }
 .g-deep.running { border-color: color-mix(in srgb, var(--tint) 30%, transparent); }
-.g-deep .glow-num { margin-top: auto; }
-@media (max-width: 599px) { .glow { min-height: 176px; padding: 20px; } .dw-toggle { top: 10px; right: 12px; } }
+.g-deep .stat-num { margin-top: auto; }
+@media (max-width: 599px) { .stat { min-height: 176px; padding: 20px; } .dw-toggle { top: 10px; right: 12px; } }
 .g-study { --tint: var(--study); }
 .g-career { --tint: var(--career); }
 .dw-toggle {
@@ -554,7 +553,7 @@ body:not([data-active=overview]) .only-overview { display: none !important; }
 .link-btn:disabled { opacity: .35; cursor: default; }
 .link-btn.underline { color: var(--text); text-decoration: underline; text-underline-offset: 6px; font-size: var(--fs-base); }
 
-/* card head with pills, week card glow */
+/* card head with pills, week card stat */
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .card-head h2 { margin: 0; }
 .head-sub { margin-left: 12px; padding-left: 16px; border-left: 1px solid var(--glass-edge); color: var(--text); font-size: var(--fs-base); font-weight: 400; }
@@ -569,7 +568,7 @@ body:not([data-active=overview]) .only-overview { display: none !important; }
 
 /* daily plan pills */
 .tl { display: flex; flex-wrap: wrap; gap: 12px; }
-.tl-item { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 8px 8px 16px; border-radius: var(--r-md); background: linear-gradient(180deg, #23252b, #1a1b1f); border: 1px solid rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 10px 24px rgba(0, 0, 0, .35); max-width: 100%; }
+.tl-item { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 8px 8px 16px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--card-edge); max-width: 100%; }
 .tl-ico svg { display: block; width: 22px; height: 22px; fill: none; stroke: #c9d3e2; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tl-text { min-width: 0; overflow-wrap: anywhere; }
 .tl-item.s-done .tl-text { color: var(--muted); }
@@ -640,7 +639,7 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
   .hero { padding: 16px 0; gap: 16px; }
   .hero-title { flex: 1 1 100%; }
   .card { padding: 16px; border-radius: var(--r-md); }
-  .glow { border-radius: var(--r-md); }
+  .stat { border-radius: var(--r-md); }
   .area-timeline .card-head { align-items: flex-start; }
 }
 @media (max-width: 420px) {
@@ -654,7 +653,7 @@ input[type=text], input[type=date], input[type=search], select { font-size: 16px
    display's own rate (60, 90 or 120 Hz) without touching layout or paint. */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes fade-in { from { opacity: 0; } }
-  .glow-bar .fill { transition: transform var(--t-slow) var(--ease-out); }
+  .stat-bar .fill { transition: transform var(--t-slow) var(--ease-out); }
   .btn, .chip-btn, .chip, .badge, .th-btn, .heat-cell, .skip, .pl-day, .pl-del { transition: transform var(--t-med) var(--ease-out), background-color var(--t-fast), opacity var(--t-fast); }
   .btn:active, .chip-btn:active, .chip:active, .badge:active, .th-btn:active, .heat-cell:active { transform: scale(.96); transition-duration: .08s; }
   .pill { transition: transform var(--t-slow) var(--ease-out); }

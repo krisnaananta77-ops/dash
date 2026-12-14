@@ -1,4 +1,4 @@
-// Overview pieces: the day row, the glowing category cards, the deep work timer and the daily plan list.
+// Overview pieces: the day row, the category cards, the deep work timer and the daily plan list.
 import { CATEGORIES, WEEKDAY_NAMES, weekdayIndex, dayNumber, jakartaNow, shownTerms } from './store.js';
 import { el, clear, CAT_LABEL, fmtHM, dropdown } from './ui.js';
 
@@ -19,7 +19,7 @@ export function renderDayline(els, { day, today, done, total, minutes, week, str
   els.next.disabled = day >= today;
 }
 
-// ---------------------------------------------------------------- glowing category cards
+// ---------------------------------------------------------------- category cards
 
 const prevPct = {};
 
@@ -30,17 +30,17 @@ export function renderCatCards(hosts, { totals, targets, deep = {}, empty }) {
     const got = totals[c] || 0;
     const target = targets[c] || 1;
     const pct = Math.round((100 * got) / target);
-    let num = host.querySelector('.glow-num');
+    let num = host.querySelector('.stat-num');
     if (!num) {
       host.append(
-        el('p', { class: 'glow-sub' }),
-        el('p', { class: 'glow-num' }),
-        el('span', { class: 'glow-bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} progress`, 'aria-valuemin': '0' },
+        el('p', { class: 'stat-sub' }),
+        el('p', { class: 'stat-num' }),
+        el('span', { class: 'stat-bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} progress`, 'aria-valuemin': '0' },
           el('span', { class: 'fill', style: `--w:${prevPct[c] ?? 0}%` })));
-      num = host.querySelector('.glow-num');
+      num = host.querySelector('.stat-num');
       void host.offsetWidth; // start the bar at its old width so the change animates
     }
-    const sub = host.querySelector('.glow-sub');
+    const sub = host.querySelector('.stat-sub');
     if (empty) {
       clear(num).append(String(target), el('span', { class: 'unit', text: ' min' }));
       sub.textContent = 'Daily target';
@@ -49,7 +49,7 @@ export function renderCatCards(hosts, { totals, targets, deep = {}, empty }) {
       const base = pct >= 100 ? `Target ${target} min ✓` : `${pct}% of ${target} min`;
       sub.textContent = deep[c] ? `${base} · ${fmtHM(deep[c])} focus` : base;
     }
-    const bar = host.querySelector('.glow-bar');
+    const bar = host.querySelector('.stat-bar');
     bar.setAttribute('aria-valuemax', String(target));
     bar.setAttribute('aria-valuenow', String(Math.min(got, target)));
     bar.setAttribute('aria-valuetext', `${got} of ${target} minutes`);
@@ -228,7 +228,7 @@ const PEN = 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z';
  */
 export function initTargetEdit(cards, ctx) {
   for (const card of cards) {
-    const cat = card.querySelector('.glow-foot')?.dataset.cat;
+    const cat = card.querySelector('.stat-foot')?.dataset.cat;
     if (!cat) continue;
     const name = CAT_LABEL[cat];
     card.append(el('button', {

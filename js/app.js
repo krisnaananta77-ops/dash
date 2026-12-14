@@ -289,7 +289,7 @@ export function render() {
     { day, today, done, total: goals.length, minutes: totals.total, week: week.totals.total, streak: streak.study.current });
   const deep = {};
   for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
-  renderCatCards(document.querySelectorAll('.glow-foot'), { totals, targets: config.targets, deep, empty });
+  renderCatCards(document.querySelectorAll('.stat-foot'), { totals, targets: config.targets, deep, empty });
   renderTimeline($('timeline'), $('tl-count'), goals, day === today);
   renderStreaks($('streaks'), streak);
   const sum = progressSummary(tracked, today);
@@ -312,7 +312,7 @@ export function render() {
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
   renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit }, removeWithUndo,
-    all.length === 0 ? 'Nothing here yet. Add your time above.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
+    all.length === 0 ? 'Nothing here yet. Save time from the Focus timer, or use Add missed time.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
   sel.selectedIndex = opt;
