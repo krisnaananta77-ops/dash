@@ -1,41 +1,31 @@
-# HANDOFF: Audit fixes, Supabase sync, deep work link, 2026-12-05
+# HANDOFF: Dash v47-v48 (improve prompt: safety net, quality, unslop), 2026-12-14
 
 ## Objective
-Dashboard that each person can use with their own saved progress, synced automatically between Krisna's Android phone and computer.
+Follow `PROMPT_dash.md`: safety net, quality, UI unslop; keep every feature.
 
 ## Decisions (Krisna's own)
-- Smooth scroll and transitions, 120 Hz friendly (done, `27727c5`).
-- Implement the 4 UI-audit points; tabs Overview / Planner / Log / Goals, English UI (done).
-- Backend: Supabase, email sign-in; `data/progress.json` imported once into the account, then the account is the main source (ADR-002 in `docs/DECISIONS.md`).
-- Deep Work: pick Study (subject) or Career (activity) when the timer starts; entries carry `deep: true`.
-- Sync tested by Krisna: signed in, sync works.
+- "Go" on `docs/improve/AUDIT.md` (16 items, direction in 5 lines).
+- Push to `main` after Phase 3 passes.
 
 ## Done
-- Audit points, sync engine, deep work link: `d000f42`.
-- Supabase project connected (URL + publishable key in `js/cloud-config.js`), Google button hidden until enabled: `6ba451d`.
-- Setup guide: `docs/SYNC_SETUP.md`; SQL: `supabase/schema.sql`.
+- 11 commits `e50bddf`..`d611b8c`: --light-hi fix, CI, self-hosted Figtree + CSP, tab labels, Career amber, 44 px targets, heatmap months/legend, Today status line + copy, Input order, flat tiles + glow→stat rename, docs.
+- Phase 3: tests 229/229, validate OK, Playwright flows PASS, axe 0, Lighthouse mobile 87/100/100 (was 81/100/100), hosts self + cdnjs + Supabase only, no CSP errors. Report: `docs/improve/REPORT.md`.
 
 ## Next tasks (in order)
-1. Krisna: confirm sync on both devices over a day (entries, Planner, Deep Work timer); report any "Sync problem" text.
-2. Optional: Google sign-in (Supabase > Providers > Google + Google Cloud OAuth client), see `docs/SYNC_SETUP.md` step 4.
-3. Suggestion: per-user subjects and targets (now everyone shares `data/config.json`), stored in `user_state`.
-4. Old open items: Stage 4 export check, live `/log` + `/undo`, Stage 6 QA (`docs/LOG.md`).
+1. Push `main` if not yet pushed; watch the first CI run (`.github/workflows/ci.yml`).
+2. Live check in a fresh browser: Today renders, add entry works, sign-in card loads, no CSP errors.
+3. Krisna on the phone: reload to v48.
+4. Pick one next option from REPORT.md.
 
 ## Key numbers and sources
 | Item | Value | Source |
 |---|---|---|
-| Tests | 220/220 PASS | `node tests/run.js` |
-| SW cache | `dp-v5` | `sw.js` |
-| Auto sync | after each change, every 20 s while open, on return, when online | `js/cloud.js` |
-| Supabase project | `wqyrnwytqlturixalhcb` | `js/cloud-config.js` |
-
-## Open questions
-- None from Krisna.
+| Version | `dp-v48` | `sw.js` |
+| Tests | 229/229 PASS | `node tests/run.js` |
+| Last local commit | `d611b8c` | `main` |
 
 ## Notes for next session
-- Repo: `C:\Users\produ\Documents\daily-progress`. Local preview: `Claude Code\Dashboard\.claude\launch.json` now serves port 8767 (8765 was taken).
-- No build step, no SDK: Supabase is called with plain `fetch`. Libraries only from cdnjs, pinned.
-- Lint: no `Date.now()`/`new Date()` outside `jakartaNow` in `js/` and `scripts/`.
-- Never put the Supabase `service_role`/secret key in the repo.
-- Planner sync is last-write-wins; first signed-in device set the account's plans.
-- Start each reply with "Krisna,". Keep it short.
+- CSP has no 'unsafe-inline' for styles: set styles with `el.style` / `el({style})`, never a `style` attribute in HTML.
+- `bump-version.js` rewrites the import-map hash in the CSP; always bump after JS file changes.
+- Playwright helpers live only in the session scratchpad (playwright-core + Edge channel `msedge`).
+- Start each reply with "Krisna,". Short, simple words.
