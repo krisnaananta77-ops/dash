@@ -1,0 +1,525 @@
+{
+ "measures": {
+  "today-412-empty": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "plan-412-empty": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "progress-412-empty": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "input-412-empty": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "today-412-sample": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "plan-412-sample": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "progress-412-sample": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "input-412-sample": {
+   "scrollW": 412,
+   "small": [],
+   "tiny": []
+  },
+  "today-1440-empty": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  },
+  "plan-1440-empty": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  },
+  "progress-1440-empty": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  },
+  "input-1440-empty": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  },
+  "today-1440-sample": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  },
+  "plan-1440-sample": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  },
+  "progress-1440-sample": {
+   "scrollW": 1440,
+   "small": [
+    {
+     "el": ".heat-cell 2026-09-14: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-15: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-16: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-17: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-18: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-19: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-20: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-21: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-22: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-23: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-24: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-25: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-26: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-27: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-28: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-29: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-09-30: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-01: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-02: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-03: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-04: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-05: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-06: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-07: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-08: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-09: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-10: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-11: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-12: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-13: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-14: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-15: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-16: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-17: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-18: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-19: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-20: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-21: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-22: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-23: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-24: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-25: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-26: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-27: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-28: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-29: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-30: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-10-31: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-01: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-02: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-03: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-04: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-05: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-06: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-07: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-08: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-09: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-10: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-11: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-12: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-13: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-14: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-15: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-16: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-17: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-18: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-19: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-20: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-21: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-22: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-23: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-24: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-25: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-26: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-27: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-28: 50m",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-29: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-11-30: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-12-01: no time",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-12-02: 2h",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-12-03: 2h",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-12-04: 1h 15m",
+     "w": 28,
+     "h": 28
+    },
+    {
+     "el": ".heat-cell 2026-12-05: 1h 45m",
+     "w": 28,
+     "h": 28
+    }
+   ],
+   "tiny": []
+  },
+  "input-1440-sample": {
+   "scrollW": 1440,
+   "small": [],
+   "tiny": []
+  }
+ },
+ "axe": {
+  "today-empty": [],
+  "plan-empty": [],
+  "progress-empty": [],
+  "input-empty": [],
+  "today-sample": [],
+  "plan-sample": [],
+  "progress-sample": [],
+  "input-sample": []
+ },
+ "console": [
+  "412/empty: Service Worker registration blocked by Playwright",
+  "412/empty: Service worker not registered: Cannot read properties of undefined (reading 'waiting')",
+  "412/sample: Service Worker registration blocked by Playwright",
+  "412/sample: Service worker not registered: Cannot read properties of undefined (reading 'waiting')",
+  "1440/empty: Service Worker registration blocked by Playwright",
+  "1440/empty: Service worker not registered: Cannot read properties of undefined (reading 'waiting')",
+  "1440/sample: Service Worker registration blocked by Playwright",
+  "1440/sample: Service worker not registered: Cannot read properties of undefined (reading 'waiting')"
+ ],
+ "hosts": [
+  "localhost:8767",
+  "cdnjs.cloudflare.com",
+  "wqyrnwytqlturixalhcb.supabase.co"
+ ]
+}

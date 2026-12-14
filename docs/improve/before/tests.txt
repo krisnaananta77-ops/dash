@@ -1,0 +1,234 @@
+ok   parseDuration("90") = 90
+ok   parseDuration("90m") = 90
+ok   parseDuration("1h30") = 90
+ok   parseDuration("1.5h") = 90
+ok   parseDuration("2j") = 120
+ok   parseDuration("1j30") = 90
+ok   parseDuration("1h") = 60
+ok   parseDuration("0.5h") = 30
+ok   parseDuration("1,5j") = 90
+ok   parseDuration("24h") = 1440
+ok   parseDuration("45min") = 45
+ok   parseDuration("0.75h") = 45
+ok   parseDuration("1H30") = 90
+ok   parseDuration("0") range error
+ok   parseDuration("0m") range error
+ok   parseDuration("0h") range error
+ok   parseDuration("1441") range error
+ok   parseDuration("25h") range error
+ok   parseDuration("1h60") unreadable
+ok   parseDuration("1j75") unreadable
+ok   parseDuration("abc") unreadable
+ok   parseDuration("-5") unreadable
+ok   parseDuration("1.5.2h") unreadable
+ok   parseDuration("90x") unreadable
+ok   parseDuration("") unreadable
+ok   dayNumber of 2026-12-05 is 20792
+ok   fromDayNumber inverts dayNumber over 1900..2100
+ok   weekdayIndex and weekdayKey for 2026-12-05
+ok   weekday of 1970-01-01 is Thursday and 2026-11-30 is Monday
+ok   addDays across year, leap day and month boundaries
+ok   weekStart of Sunday 2026-12-06 is 2026-11-30
+ok   diffDays and dateRange
+ok   jakartaNow after UTC midnight gives the next Jakarta day (E2 core)
+ok   jakartaNow at 23:59:30 Jakarta stays on the same day (E1 core)
+ok   jakartaNow exactly at Jakarta midnight uses 00, not 24
+ok   isValidISODate rejects bad dates
+ok   parseNowOverride accepts +07:00 strings only
+ok   makeId has the right shape and is deterministic with a seeded rng
+ok   closestMatch examples from the spec
+ok   levenshtein
+ok   resolveAlias is case-insensitive over names and aliases
+ok   normalizeNotes turns newlines into one space
+ok   parseLogLine example 1: /log study 60 lm - Deductibles
+ok   parseLogLine example 2: /log belajar 1j30 de - Laplace transforms | exam prep
+ok   parseLogLine example 3: /log e 45 gym high
+ok   parseLogLine example 4: /log olahraga 30 lari ringan | pagi
+ok   parseLogLine example 5: /log c 1.5h intern - tailored CV https://example.com/job/1
+ok   parseLogLine example 6: /log karir 20 cv https://example.com/cv.pdf
+ok   parseLogLine example 7: /log s 2j ms --yesterday
+ok   parseLogLine example 8: /log c 45 kemarin networking - alumni call
+ok   parseLogLine example 9: /log study 60 li - Premiums --date 2026-12-03
+ok   parseLogLine: URLs stay in notes for study and exercise
+ok   parseLogLine: career extra URLs stay in notes, "|" is plain text
+ok   parseLogLine: hyphenated activity id is not split by SEP
+ok   parseLogLine: unknown exercise type is the first word, rest become notes
+ok   parseLogLine: same intensity twice is fine
+ok   parseLogLine error: ""
+ok   parseLogLine error: "study"
+ok   parseLogLine error: "xyz 30 lm"
+ok   parseLogLine error: "s abc lm"
+ok   parseLogLine error: "s 0 lm"
+ok   parseLogLine error: "s 25h lm"
+ok   parseLogLine error: "s 30 lm --date 2026-12-06"
+ok   parseLogLine error: "s 30 lm --date 2026-02-30"
+ok   parseLogLine error: "s 30 lm --date x"
+ok   parseLogLine error: "s 30 lm --date"
+ok   parseLogLine error: "s 30 lm --yesterday --date 2026-12-01"
+ok   parseLogLine error: "s 30 kemarin lm --yesterday"
+ok   parseLogLine error: "s 30 lossmodel"
+ok   parseLogLine error: "s 30 xyz"
+ok   parseLogLine error: "s 30 | just notes"
+ok   parseLogLine error: "c 30 netwrking"
+ok   parseLogLine error: "e 30 high"
+ok   parseLogLine error: "e 30 run high low"
+ok   parseLogLine error: "s 30 lm | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ok   parseLogLine error: "s 30 lm - xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ok   parseLogLine error: "e 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ok   rev1 parse: /log career 60 case competition - market sizing practice
+ok   rev1 parse: /log c 60 equity research - notes
+ok   rev1 parse: /log c 60 internship application - CV
+ok   rev1 parse: /log c 60 Case-Competition
+ok   rev1 parse: /log c 60 casecompetition
+ok   rev1 parse: /log c 60 case_competition
+ok   rev1 parse: /log s 30 loss models - ch1
+ok   rev1 parse: /log s 30 lossmodels
+ok   rev1 parse: /log s 30 Loss-Models
+ok   rev1 parse: /log s 60 lm aggregate loss ch.9
+ok   rev1 parse: /log s 45 loss models
+ok   rev1 parse: /log s 45 loss models ch 2 | hard
+ok   rev1 parse: /log c 60 case competition market sizing
+ok   rev1 parse: /log c 60 networking alumni https://example.com/a
+ok   rev1 parse: /log e 45 gym push day
+ok   rev1 parse: /log e 30 lari ringan pagi
+ok   rev1 parse: /log e 30 lari ringan pagi | capek
+ok   rev1 parse: /log e 40 badminton doubles
+ok   rev1 parse: /log e 40 Badminton
+ok   rev1 parse: /log s 2 jam lm
+ok   rev1 parse: /log e 30 menit lari
+ok   rev1 parse: /log s 1.5 jam lm
+ok   rev1 parse: /log s 1,5 hours lm
+ok   rev1 parse: /log s 30 min lm
+ok   rev1 parse: /log s 90 mins lm
+ok   rev1 parse: /log s 2 hours lm
+ok   rev1 parse: /log s 1 hour lm
+ok   rev1 parse: /log s 45 minutes lm
+ok   rev1 parse: /log s 3 h lm
+ok   rev1 parse: lm-ch9 and unknown leading words still error with a suggestion
+ok   removeLast: equal createdAt removes the entry latest in file order, regardless of id
+ok   CLI: two logs in the same second undo in reverse order of appending (ids sort the other way)
+ok   fixture passes validateData with no errors
+ok   data/config.json equals DEFAULT_CONFIG and is valid
+ok   real data/progress.json is empty and valid; sample data is only in fixtures
+ok   validateEntry: minutes 0, 1.5, "30", 1441
+ok   validateEntry: future date message
+ok   validateEntry: unreal date, bad category, bad source
+ok   validateEntry: unknown field and field from the wrong category
+ok   validateEntry: required fields per category
+ok   validateEntry: unknown subject, uppercase type, bad intensity, bad url, empty notes
+ok   validateEntry: id must match createdAt and be well formed
+ok   validateData: duplicate id, top-level keys, version
+ok   validateConfig: catches the documented problems
+ok   sortEntries, fingerprint
+ok   removeLast removes greatest createdAt, ties by id, and handles empty
+ok   mergeEntries: new, duplicate id, probable duplicate, within-batch dedupe
+ok   combine: union by id, committed copy wins
+ok   dayTotals and totalsByDate match section 7.1
+ok   planStatus ticks from logged minutes
+ok   weekReport: current week figures from section 7.1
+ok   weekReport: delta pct for decreases, zero-zero, and today = Monday
+ok   streaks match section 7.1, and the variant without today
+ok   timeByItem: sums per subject/activity in range, most first
+ok   progressSummary: week vs same days last week, best day, 30-day average
+ok   heatLevel: hour bands
+ok   heatCells: 12 weeks x 7, Monday start, future flagged
+ok   roundHalfUp
+ok   entriesToRows / toCsv: BOM, CRLF, quoting, order
+ok   dailyRows and weeklyRows: gaps filled, totals right
+ok   CLI today matches SPEC 4.2 exactly
+ok   CLI today --yesterday matches SPEC 7.2
+ok   CLI today kemarin and --date give the same day
+ok   CLI today on an empty day prints Entries: none yet.
+ok   CLI today --date in the future errors
+ok   CLI today with junk argument prints usage
+ok   CLI week matches SPEC 4.3 exactly
+ok   CLI week last matches SPEC 4.3 exactly
+ok   CLI week <date> in last week equals week last
+ok   CLI week in the future errors
+ok   CLI streak matches SPEC 4.4 exactly
+ok   CLI streak variant (entries 8-10 removed) matches SPEC 4.4
+ok   CLI streak study / all print header plus one line
+ok   CLI streak sleep errors
+ok   CLI log example 1 on an empty log
+ok   CLI log example 2 on an empty log
+ok   CLI log example 3 on an empty log
+ok   CLI log example 4 on an empty log
+ok   CLI log example 5 on an empty log
+ok   CLI log example 6 on an empty log
+ok   CLI log example 7 on an empty log
+ok   CLI log example 8 on an empty log
+ok   CLI log example 9 on an empty log
+ok   CLI log writes the entry fields from example 5
+ok   CLI log accepts the line as separate argv words too
+ok   CLI accepts global flags after the subcommand
+ok   CLI log error, file untouched: E9 duration 0
+ok   CLI log error, file untouched: E9 duration 1441
+ok   CLI log error, file untouched: E9 duration abc
+ok   CLI log error, file untouched: E10 unknown subject
+ok   CLI log error, file untouched: E10 unknown activity
+ok   CLI log error, file untouched: E8 future date
+ok   CLI log error, file untouched: E18 two intensities
+ok   CLI log error, file untouched: E18 conflicting date flags
+ok   CLI log error, file untouched: usage
+ok   E1: 23:59:30 WIB entry keeps the Jakarta date; next minute is the next day
+ok   E2: entry at 00:30 WIB gets the new Jakarta date
+ok   E12: backdated entry reports the backdated day total
+ok   log commit message data: every entry stays sorted by createdAt after a backdated log
+ok   E13: shell metacharacters survive as literal text (argv path)
+ok   E13: the slash-command quoting rule survives a real POSIX shell
+ok   E7: duplicate id in the data file makes log refuse to write
+ok   undo removes the greatest createdAt (entry 10) and then the next one
+ok   undo removes by createdAt, not by date (backdated entry goes first)
+ok   E4: undo on an empty log exits 0 and changes nothing
+ok   undo with arguments errors
+ok   E11: plan ticking, and career flips to [ ] 0/45 after undo
+ok   export csv: BOM, CRLF, header plus 10 rows, o5p6 row ends as specified
+ok   export xlsx: sheets Log / Daily Summary / Weekly Summary with 10 / 8 / 2 rows
+ok   export default writes both files to exports/ with the exact SPEC 4.6 text
+ok   export --from filters entries and rebuilds the summaries from them
+ok   export csv --to filters entries
+ok   export errors: unknown format, empty range, bad date
+ok   SheetJS cache matches the pinned SHA-512
+ok   E3: sync adds new, flags probable, and a second run adds nothing
+ok   sortForTable: default date desc then createdAt desc; asc reverses; input not mutated
+ok   sortForTable: minutes, category and detail keys with newest-first tie-breaks
+ok   browser pending file (store.pendingFile) is accepted unchanged by sync
+ok   sync: pure duplicates-only file prints the SPEC "3 duplicate id" summary
+ok   E5: invalid JSON pending file leaves progress.json byte-identical
+ok   E6: one bad entry among 3 aborts the whole sync
+ok   sync: missing file, wrong shape, no file found
+ok   sync: a probable duplicate inside one file is skipped against the earlier entry
+ok   validate on real (empty) data and config passes
+ok   E16: validate on the fixture exits 0 with the sample WARN
+ok   cli.js validate gives the same answer as validate.js
+ok   E7: validate fails on a duplicate id
+ok   E8: validate fails on a future-dated entry
+ok   validate reports several errors and a bad config
+ok   unknown subcommand and bad --now exit 1
+ok   E17: push failure keeps the commit and exits 0 with a WARN (temp repo, unreachable remote)
+ok   git success path with a local bare remote prints "Committed and pushed" (temp repos)
+ok   deep work: makeEntry keeps deep:true for study and career only; validateEntry accepts true, rejects other values
+ok   activeStreak counts days with any entry, today optional
+ok   lint: no toISOString, getTimezoneOffset, Date.parse or date-string new Date( in js/ and scripts/
+ok   lint: new Date() with no argument appears only in jakartaNow
+ok   lint: no local-time getters in js/ and scripts/
+ok   index.html pins Chart.js 4.4.1 and SheetJS 0.18.5 with SRI, and loads js/app.js as a module
+ok   store.js is pure: no Node APIs, no DOM
+ok   slash command files exist with the required frontmatter
+ok   package.json, .gitattributes, .gitignore are as specified
+ok   manifest has the required fields, icons exist and shortcuts point at hashes
+ok   service worker: every precache path exists, data is network-first, no silent skipWaiting
+ok   asset URLs carry the service-worker version, so a deploy never mixes new and old files
+ok   index.html wires manifest, theme colours, icons, viewport-fit and the app registers the worker
+ok   css: reduced motion block disables transitions, animations; fallback and safe areas exist
+ok   terms: add a subject, it validates, re-adding a hidden one shows it again
+ok   terms: career activities become slugs; empty or last-visible removals are refused
+ok   terms: normalizeTerms drops junk; configAccepting lets a synced entry through before its term arrives
+ok   targets: personal Study/Career targets layer on the config, sync inside terms and can be cleared
+ok   brain dump: holds at most 5 short items, trims text, refuses junk, undo puts an item back in place
+ok   Today and Progress say the week change the same way, in hours
+
+PASS 229/229
+exit 0
+OK: 0 entries, 0 dates, config valid.
+exit 0
