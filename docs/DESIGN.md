@@ -317,6 +317,6 @@ Built in plain HTML, CSS and ES modules (no framework). Class names in `css/styl
 - Do set styles through `el.style` in JS; the CSP blocks `style=""` attributes.
 - Don't add glow, glass, gradients between hues, colored shadows or background blobs.
 - Don't add a second font family, weights of 700 or more, uppercase tracked labels or emoji.
-- Don't use a pill radius on cards or ordinary buttons (known leftover: `.btn.steel` is still a pill; bring it to `rounded.sm` when that view is next touched).
+- Don't use a pill radius on cards or ordinary buttons; buttons are `rounded.sm`.
 - Don't add a stat tile that only decorates, or a second chart the same size as This week.
 - Don't load fonts or scripts from a new host; only self, cdnjs (pinned, with SRI) and Supabase.
