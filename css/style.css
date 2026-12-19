@@ -833,10 +833,10 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .bd-head { display: flex; align-items: center; gap: 16px; }
 .bd-head h2 { flex: none; margin: 0; font-size: var(--fs-base); font-weight: 500; }
 .bd-form { flex: 1; display: flex; gap: 8px; min-width: 0; }
-.bd-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--glass-edge); background: var(--field); color: var(--text); font: inherit; }
+.bd-form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--glass-edge); background: var(--field); color: var(--text); font: inherit; }
 .bd-form input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .bd-form input:disabled { opacity: .6; }
-.bd-add { flex: none; width: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.bd-add { flex: none; width: 44px; padding: 0; border-radius: var(--r-sm); display: grid; place-items: center; }
 .bd-add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .bd-err { margin: 6px 0 0; }
 .bd-err:empty { display: none; }
@@ -861,7 +861,7 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .bd-move:focus-visible, .bd-pick:focus-visible, .bd-pick-x:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
 .bd-move svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .bd-move-pick { display: flex; align-items: center; gap: 4px; margin-left: 8px; }
-.bd-pick { min-height: 44px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--glass-edge); background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.bd-pick { min-height: 44px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--glass-edge); background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .bd-pick:hover { background: rgba(255, 255, 255, .12); }
 .bd-pick-x { width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-md); cursor: pointer; }
 @media (pointer: coarse) { .bd-pick, .bd-pick-x { min-height: 44px; } .bd-pick-x { width: 44px; } }
