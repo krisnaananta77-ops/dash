@@ -801,8 +801,6 @@ body[data-active=overview] .hero-title { position: absolute; width: 1px; height:
 .dw-empty[hidden] { display: none; }
 .dw-for[hidden] { display: none; }
 
-/* "Desktop timer": opens the circle app (desktop/dash-focus.pyw) through the dashfocus: link */
-
 /* daily target: pencil on the Study / Career cards opens a small sheet */
 .tg-edit {
   position: absolute; z-index: 2; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; cursor: pointer;

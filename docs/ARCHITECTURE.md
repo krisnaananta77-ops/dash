@@ -129,7 +129,7 @@ sequenceDiagram
 
 ## 7. Design tokens
 
-`css/style.css` `:root` holds the scales. Use them for new UI instead of raw values:
+`css/style.css` `:root` holds the scales; `docs/DESIGN.md` explains them and the rules around them. Use them for new UI instead of raw values:
 
 - Font: Figtree, self-hosted (`fonts/figtree-latin-wght-normal.woff2`, SIL OFL, latin subset, variable weight). Weights 400 and 500, 600 at most. Numbers use tabular figures.
 - Type: `--fs-xs` .75, `--fs-sm` .85, `--fs-body` .95, `--fs-base` 1, `--fs-md` 1.2, `--fs-lg` 1.35, `--fs-xl` 1.7 rem. Big numbers use their own `clamp()`.

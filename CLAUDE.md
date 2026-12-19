@@ -1,6 +1,6 @@
 # Daily Progress: rules for Claude
 
-Static dashboard plus Claude Code slash commands for logging study, exercise and career time. Contract: `docs/SPEC.md`. Decisions: `docs/DECISIONS.md`. How the parts fit: `docs/ARCHITECTURE.md`.
+Static dashboard plus Claude Code slash commands for logging study, exercise and career time. Contract: `docs/SPEC.md`. Decisions: `docs/DECISIONS.md`. How the parts fit: `docs/ARCHITECTURE.md`. Look, layout and copy: `docs/DESIGN.md` (read it before any UI change).
 
 ## Rules
 
