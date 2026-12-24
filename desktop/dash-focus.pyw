@@ -37,11 +37,11 @@ JAKARTA = 7 * 3600
 POLL_SECS = 10
 
 SIZE = 64  # diameter in screen points; scaled up for the display's DPI so it stays sharp
-FILL = (12, 15, 20, 255)
-RING_IDLE = (70, 76, 86, 255)
-RING_RUN = (191, 230, 246, 255)
-TEXT_IDLE = (138, 144, 153, 255)
-TEXT_RUN = (255, 255, 255, 255)
+FILL = (28, 27, 25, 255)
+RING_IDLE = (74, 70, 64, 255)
+RING_RUN = (240, 146, 74, 255)
+TEXT_IDLE = (160, 154, 145, 255)
+TEXT_RUN = (241, 238, 233, 255)
 FONTS = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
 
 HOME = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "DashFocus")

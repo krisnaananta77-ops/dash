@@ -1,34 +1,34 @@
 ---
 version: alpha
 name: Dash
-description: A personal study log that turns focus sessions into Study and Career hours on one person's phone and PC. Dark only, steady and exact, a study desk at night. Quiet neutral chrome, one glacier-blue accent, and the color goes into two moments, the running timer and the study-hours calendar.
+description: A personal study log that turns focus sessions into Study and Career hours on one person's phone and PC. Dark only, steady and exact, a study desk at night. Quiet neutral chrome, one soft orange accent, and the color goes into two moments, the running timer and the study-hours calendar.
 colors:
-  primary: "#8ecae6"
-  on-primary: "#06202b"
-  neutral: "#0a0a0b"
-  surface: "#131416"
-  surface-card: "#16191e"
-  surface-card-low: "#111317"
-  surface-tile: "#1e2126"
-  surface-field: "#1f2227"
-  track: "#212329"
+  primary: "#f0924a"
+  on-primary: "#2a1405"
+  neutral: "#131211"
+  surface: "#1c1b19"
+  surface-card: "#1c1b19"
+  surface-sheet: "#211f1d"
+  surface-tile: "#242321"
+  surface-field: "#252422"
+  track: "#2b2926"
   hairline: "rgba(255, 255, 255, 0.07)"
-  border: "#26282d"
-  on-surface: "#eef1f5"
-  on-surface-2: "rgba(238, 241, 245, 0.72)"
-  on-surface-3: "rgba(238, 241, 245, 0.56)"
-  muted: "#8d919a"
-  action: "#e4e8ee"
-  action-hover: "#f6f8fb"
-  on-action: "#0e1116"
-  focus-ring: "#a9bcd8"
-  study: "#7fa6e8"
-  study-ink: "#b3cbf3"
-  career: "#d9b27c"
-  career-ink: "#efd6b0"
-  up: "#92e6c5"
-  error: "#ff8a80"
-  error-bg: "#3a1716"
+  border: "#2e2c29"
+  on-surface: "#f1eee9"
+  on-surface-2: "rgba(241, 238, 233, 0.72)"
+  on-surface-3: "rgba(241, 238, 233, 0.56)"
+  muted: "#a09a91"
+  action: "#ece7df"
+  action-hover: "#f8f5f0"
+  on-action: "#1a1714"
+  focus-ring: "#d9cfc2"
+  study: "#f0924a"
+  study-ink: "#f7c6a0"
+  career: "#8fb0cf"
+  career-ink: "#bdd2e6"
+  up: "#b5dcbb"
+  error: "#f28b94"
+  error-bg: "#3a1d21"
 typography:
   display-timer:
     fontFamily: Figtree
@@ -117,8 +117,8 @@ components:
   page:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.on-surface}"
-  card-bottom:
-    backgroundColor: "{colors.surface-card-low}"
+  sheet:
+    backgroundColor: "{colors.surface-sheet}"
   caption:
     textColor: "{colors.on-surface-3}"
     typography: "{typography.label-sm}"
@@ -215,23 +215,23 @@ Source of truth for how Dash looks and reads. The values in the front matter mir
 Dash is a personal log for one student: a timer per subject, a daily plan, and the hours that add up to Study and Career. People open it many times a day, often on an Android phone, for a few seconds at a time. The interface has to read in one glance and then get out of the way.
 
 - **Character:** steady, exact, a little quiet. It never cheers, never nags, never decorates.
-- **World:** a study desk at night. Dark room, one desk lamp, a stopwatch, a ruled notebook. That world sets the near-black surfaces, the lamp-amber of Career, and the cool glacier blue of the timer.
+- **World:** a study desk at night. Dark room, one desk lamp, a stopwatch, a ruled notebook. That world sets the warm charcoal surfaces, the lamp orange of the timer and Study, and the window blue of Career.
 - **Moments:** the richness goes into two places only. The **total on Today** (big light figures, accent while running) and the **study-hours calendar** on Progress (a month shaded in the accent). Everything else is quiet chrome.
 - **Signature:** the daily target as one thin dashed line. It appears in the week chart; when the Study and Career bars get a target mark, it uses the same dash.
 - **Lessons taken from references** (not copied): from Linear, depth by a surface ladder and hairlines with no drop shadows on dark, and one accent used only for the main action, selection and focus. From Oura, daily numbers shown as calm figure cards with one clear comparison each.
 
 ## Colors
 
-Dark only (`color-scheme: dark`). Surfaces stay neutral graphite so the content carries the color.
+Dark only (`color-scheme: dark`). Surfaces are warm charcoal so the content carries the color. Reference: YPT (dark neutral screens, one orange, white figures), with the orange softened and the black lifted so long sessions stay easy on the eyes. Two hues in all: orange and a quiet blue.
 
-- **Near black (`neutral` #0a0a0b):** the page.
-- **Graphite card (`surface-card` #16191e to `surface-card-low` #111317):** every card, a short top-to-bottom tone shift inside one neutral.
+- **Page (`neutral` #131211):** charcoal, not black.
+- **Card (`surface-card` #1c1b19):** every card, one flat tone. Sheets and the dock sit one step lighter (`surface-sheet` #211f1d).
 - **Tile (`surface-tile`) and field (`surface-field`):** figures, list items and inputs inside a card, one step lighter. In CSS they are white at 3.5% and 4% over the card (`--tile`, `--field`); the tokens hold the color they come out as on a card, so contrast checks read true.
-- **Off-white ink (`on-surface` #eef1f5):** never pure white. Secondary text `on-surface-2` (72%), quiet text `on-surface-3` (56%) and `muted` #8d919a. All are at least 5.6:1 on every surface.
-- **Glacier blue (`primary` #8ecae6):** the one accent. Timer state, sync state, the calendar scale, checks. Never a card fill or a background wash.
-- **Off-white action (`action` #e4e8ee):** the primary button is a light ink button with dark text, not a colored one.
-- **Categories:** Study blue `study` #7fa6e8, Career lamp amber `career` #d9b27c. Used only as an 8 px dot, a progress bar or a chart series. Exercise exists in the data but is not shown.
-- **Meaning:** `up` mint for a gain, `error` coral for a drop or an error. Toned down to sit inside the palette.
+- **Cream ink (`on-surface` #f1eee9):** never pure white. Secondary text `on-surface-2` (72%), quiet text `on-surface-3` (56%) and `muted` #a09a91. All are at least 5:1 on every surface.
+- **Soft orange (`primary` #f0924a):** the one accent. Timer state, sync state, the calendar scale. Never a card fill or a background wash. The calendar steps are #46301f, #6a3f20, #8f4f22, #cb7638, then the accent.
+- **Cream action (`action` #ece7df):** the primary button is a light ink button with dark text, not an orange one, so orange keeps meaning "time".
+- **Categories:** Study `study` is the accent itself, Career `career` #8fb0cf is its blue counterpart, easy to tell apart with color blindness. Used only as an 8 px dot, a tag, a progress bar or a chart series. Exercise (sage #9cc7a4) shows only on old entries.
+- **Meaning:** `up` sage for a gain, `error` rose for a drop or an error. Rose, not red or coral, so it never reads as the accent.
 
 ## Typography
 
@@ -256,6 +256,7 @@ Mobile first; two columns from 900 px.
 - **Plan:** the planner, then Brain dump.
 - **Progress:** Study hours (calendar left, totals right from 900 px), This week chart, This week vs last week, then At a glance + Streaks.
 - **Input:** History first, Sync and Data last. On phones the History filters sit behind one row, "Filter and sort", that names what is on; from 701 px they are always open.
+- **Header:** no bar. It has the page color, no line and no edge; content fades out under it. Logo at the left screen edge, running timer at the right (16 px in on phones, 32 px from 900 px), so the page reads as one full screen.
 - **Navigation:** the four sections (Today, Plan, Progress, Input) in a dock with icon and text label. In the header on desktop, fixed at the bottom on phones (64 px tall, label under the icon).
 - **Tap targets:** at least 44 × 44 px on touch screens. Calendar cells are 48 px high on phones and at least 44 px wide at 412 px.
 
@@ -298,7 +299,7 @@ Motion explains a change; nothing moves for decoration and nothing loops.
 
 Built in plain HTML, CSS and ES modules (no framework). Class names in `css/style.css`:
 
-- **Card** `.card`: graphite surface, 1 px hairline, `rounded.lg`, 24 px padding. Header row `.card-head` with an `h2` and at most one action.
+- **Card** `.card`: flat charcoal surface, 1 px hairline, `rounded.lg`, 24 px padding. Header row `.card-head` with an `h2` and at most one action.
 - **Timer group** `.tm-group` (Study, Career): an 8 px category dot before the title, "45m of 2h" with a pencil for the target, a 6 px bar, then the rows.
 - **Timer row** `.tm-row`: 56 px, a 44 px round play button on the field surface, the name (wraps, never cut), time today, a ⋮ button. The running row changes only its button (solid accent, dark icon) and its time color. No row tint, glow or pulse.
 - **Running timer** `.now`: name and clock at the right of the header while a timer runs, on every tab but Today. Quiet ink name, accent clock, 44 px target, opens Today. A long name is cut, never the clock.
@@ -308,7 +309,7 @@ Built in plain HTML, CSS and ES modules (no framework). Class names in `css/styl
 - **Dock** `.dock-bar .tab`: icon (20 to 22 px, 1.8 stroke, one line-icon set) plus text label.
 - **Inputs:** field surface, 44 px, hairline that brightens on focus; errors in `error` under the field.
 - **Lists** (`.rv-row`, history rows): one row height (44 px or more) per list, hairline dividers, numbers right-aligned.
-- **Study-hours calendar** `.cal-cell`: day number and `h:mm`, five accent steps (`.l1` to `.l5`, dark ink on the last two), "Less … More" legend. The chosen day has a 2 px ink ring; today is underlined. In Week mode the seven counted days get a 1 px quiet ring. One tab stop, arrow keys move.
+- **Study-hours calendar** `.cal-cell`: day number and `h:mm`, five accent steps (`.l1` to `.l5`, dark ink on the last two), "Less … More" legend. The chosen day has a 2 px ink ring (with a dark gap inside it on the last two steps); today is underlined. In Week mode the seven counted days get a 1 px quiet ring. One tab stop, arrow keys move.
 - **Time per subject** `.by-row`: an 8 px category dot, the name, the time, and a 6 px bar in the category color.
 - **Focus ring:** 3 px `focus-ring` outline, 2 px offset, on every interactive element.
 

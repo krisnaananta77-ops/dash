@@ -140,7 +140,7 @@ sequenceDiagram
 - Spacing: 4 px grid. Sections 24 px apart on phones, 32 px from 900 px.
 - Radius: `--r-xs` 8, `--r-sm` 12, `--r-md` 16, `--r-lg` 20 px, `--r-pill` only for toggles and the dock.
 - Motion: one curve `--ease-out`; `--t-fast` .15s, `--t-med` .25s, `--t-slow` .3s. All motion stops under `prefers-reduced-motion`.
-- Colour: dark only. Neutral surfaces (`--card-0`/`--card-1`, `--tile`), off-white ink `--ink-1/2/3`. One accent, glacier blue `--accent` (timer, sync state, calendar). Categories: Study blue `--study`, Career lamp amber `--career`, used only as a dot, a bar or a chart series.
+- Colour: dark only. Warm charcoal surfaces (`--bg`, `--card`, `--sheet`, `--tile`), cream ink `--ink-1/2/3`. One accent, soft orange `--accent` (timer, sync state, calendar). Categories: Study `--study` (the accent), Career quiet blue `--career`, used only as a dot, a bar or a chart series.
 - Tap targets are at least 44 px.
 
 ## 8. Shipping a change

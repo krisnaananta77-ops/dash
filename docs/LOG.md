@@ -116,3 +116,16 @@
 ## 2026-12-24: v60, History filters behind one row on phones
 - **Request (Krisna):** the filters took almost a full phone screen before the first entry.
 - One row, "Filter and sort", opens them and shows what is on, for example "Study, Sat 5 Dec, Newest". Desktop is unchanged.
+
+## 2026-12-24: v63, a warmer and calmer color grading
+- **Request (Krisna):** easier on the eyes, calm for most people, no AI-looking colors. Reference: YPT.
+- **Surfaces:** warm charcoal instead of blue-black, flat cards instead of a gradient, cream ink instead of white.
+- **Accent:** one soft orange for the timer, the calendar and Study. Career is a quiet blue. Glacier blue and amber are gone.
+- **Calendar:** five clean orange steps; the chosen day has a clear ring on the bright steps too.
+- **Errors** are rose, so they never look like the accent. Gains are sage.
+- Logo, app icons and the desktop circle follow. `scripts/make-icons.py` now draws the real logo (it still drew the old bars).
+- Contrast: text at least 5:1 on every surface.
+
+## 2026-12-24: v64, a header that looks full screen
+- **Request (Krisna):** the Dash bar should look full screen on phone and laptop.
+- The line under the header is gone and it has the page color; content fades out under it. On a laptop the logo and the running timer sit at the screen edges.
