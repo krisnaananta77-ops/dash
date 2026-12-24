@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as S from '../js/store.js';
+import { createCloud } from '../js/cloud.js';
 import { loadSheetJs } from '../scripts/cli.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -448,13 +449,305 @@ t('heatLevel: hour bands', () => {
   const levels = [[0, 0], [1, 1], [119, 1], [120, 2], [239, 2], [240, 3], [359, 3], [360, 4], [479, 4], [480, 5], [900, 5]];
   for (const [min, lvl] of levels) assert.equal(S.heatLevel(min), lvl, `${min}`);
 });
-t('heatCells: 12 weeks x 7, Monday start, future flagged', () => {
-  const cells = S.heatCells(fixtureData().entries, '2026-12-05', 12, CONFIG);
-  assert.equal(cells.length, 84);
-  assert.equal(cells[0].date, S.addDays(S.weekStart('2026-12-05'), -77));
-  assert.equal(S.weekdayIndex(cells[0].date), 0);
-  assert.equal(cells.find((c) => c.date === '2026-12-05').level, 2);
-  assert.equal(cells.find((c) => c.date === '2026-12-06').future, true);
+t('addMonths, monthEnd and monthCells: Monday start, bands, future days', () => {
+  assert.equal(S.addMonths('2026-12', 1), '2027-01');
+  assert.equal(S.addMonths('2026-01', -1), '2025-12');
+  assert.equal(S.monthEnd('2024-02'), '2024-02-29');
+  const m = S.monthCells(fixtureData().entries, '2026-12', '2026-12-05');
+  assert.equal(m.lead, 1); // 1 Dec 2026 is a Tuesday
+  assert.equal(m.days.length, 31);
+  assert.equal(m.days[4].level, 2);
+  assert.deepEqual([m.days[4].future, m.days[5].future], [false, true]);
+});
+t('periodReport: day, Monday week and month around one date', () => {
+  const mk = (date, minutes, subject) => ({ date, minutes, category: 'study', subject });
+  const es = [mk('2026-11-30', 60, 'A'), mk('2026-12-02', 30, 'B'), mk('2026-12-02', 15, 'A'), mk('2026-12-20', 200, 'A')];
+  const d = S.periodReport(es, '2026-12-02', 'day', '2026-12-05');
+  assert.deepEqual([d.from, d.to, d.total, d.active, d.days, d.items.map((i) => i.name)], ['2026-12-02', '2026-12-02', 45, 1, 1, ['B', 'A']]);
+  const w = S.periodReport(es, '2026-12-02', 'week', '2026-12-05');
+  assert.deepEqual([w.from, w.to, w.total, w.active, w.days], ['2026-11-30', '2026-12-06', 105, 2, 6]);
+  const m = S.periodReport(es, '2026-12-02', 'month', '2026-12-31');
+  assert.deepEqual([m.from, m.to, m.total, m.active, m.days], ['2026-12-01', '2026-12-31', 245, 2, 31]);
+});
+
+// ---------------------------------------------------------------- focus timer
+const LM = { category: 'study', detail: 'Loss Models' };
+const CVT = { category: 'career', detail: 'cv' };
+const TD = '2026-12-05';
+const at = (time, date = TD) => S.toSecs({ date, time });
+const started = (time, target = LM) => S.startTimer(S.emptyTimer(TD), target, at(time)).state;
+const brief = (r) => r.entries.map((e) => [e.id, e.date, e.minutes]);
+const allValid = (r, today) => r.entries.forEach((e) => assert.deepEqual(S.validateEntry(e, { today }), []));
+t('timer clock: toSecs and fromSecs round-trip over midnight and new year', () => {
+  for (const [date, time] of [[TD, '23:59:59'], ['2027-01-01', '00:00:00'], ['2024-02-29', '12:34:56']]) {
+    assert.deepEqual(S.fromSecs(S.toSecs({ date, time })), { date, time, iso: `${date}T${time}+07:00` });
+  }
+});
+t('timer: stop saves whole minutes and keeps the seconds; the row does not jump', () => {
+  const st = started('10:00:00');
+  const now = at('10:45:42');
+  const r = S.stopTimer(st, now);
+  assert.deepEqual(brief(r), [['20261205-100000-f07q', TD, 45]]);
+  assert.deepEqual(r.state.carry, { 'study:Loss Models': 42 });
+  assert.equal(r.entries[0].deep, true);
+  allValid(r, TD);
+  assert.deepEqual(S.timerRows(st, [], now), S.timerRows(r.state, r.entries, now));
+  assert.deepEqual(S.stopTimer(r.state, now + 5).entries, []);
+});
+t('timer: runs under a minute add up and never make an entry on their own', () => {
+  let r = S.stopTimer(started('10:00:00'), at('10:00:40'));
+  assert.deepEqual([r.entries.length, r.state.carry], [0, { 'study:Loss Models': 40 }]);
+  r = S.stopTimer(S.startTimer(r.state, LM, at('11:00:00')).state, at('11:00:50'));
+  assert.deepEqual([brief(r)[0][2], r.state.carry], [1, { 'study:Loss Models': 30 }]);
+});
+t('timer: tapping another subject saves the first and starts the second', () => {
+  const r = S.startTimer(started('10:00:00'), CVT, at('10:30:10'));
+  assert.deepEqual(brief(r).map((x) => x[2]), [30]);
+  assert.deepEqual([r.state.since, r.state.target, r.state.carry], [at('10:30:10'), CVT, { 'study:Loss Models': 10 }]);
+});
+t('timer: a session over midnight is split on the days it happened; a forgotten one stops at 12 h', () => {
+  const st = started('23:30:20');
+  const r = S.stopTimer(st, at('00:20:30', '2026-12-06'));
+  assert.deepEqual(brief(r).map((x) => x.slice(1)), [[TD, 29], ['2026-12-06', 21]]);
+  assert.equal(r.entries[1].id, '20261206-000000-f07q');
+  assert.deepEqual(r.state.carry, { 'study:Loss Models': 10 });
+  allValid(r, '2026-12-06');
+  assert.deepEqual(S.timerRows(st, [], at('00:20:30', '2026-12-06')), { 'study:Loss Models': 1230 });
+  const late = S.stopTimer(st, at('08:00:00', '2026-12-09'));
+  assert.equal(late.entries.reduce((n, e) => n + e.minutes, 0), 720);
+  assert.deepEqual(late.state.carry, {});
+});
+t('timer: old state is read without losing time, and only once', () => {
+  const r = S.readTimer({ date: TD, secs: 2742, since: null, target: LM }, LM, at('12:00:00'));
+  assert.deepEqual(brief(r), [['20261205-000001-f07q', TD, 45]]);
+  allValid(r, TD);
+  assert.deepEqual(S.readTimer(r.state, LM, at('12:00:00')).entries, []);
+  assert.equal(S.readTimer({ date: TD, secs: 600, since: at('11:00:00') }, LM, at('12:00:00')).state.since, at('10:50:00'));
+  for (const bad of [null, 'x', { date: 'nope', secs: 0 }, { date: TD }]) assert.equal(S.readTimer(bad, LM, at('12:00:00')).state.since, null);
+});
+t('timer: a second start in the same second gets its own id', () => {
+  let st = S.stopTimer(started('10:00:00'), at('10:00:00')).state;
+  st = S.startTimer(st, LM, at('10:00:00')).state;
+  assert.equal(st.since, at('10:00:01'));
+});
+t('timer merge: a stop on another device ends it here, and an old running copy never revives it', () => {
+  const run = started('10:00:00');
+  const stopped = S.stopTimer(run, at('10:45:00')).state;
+  let r = S.mergeTimer(run, stopped, LM, at('18:00:00'));
+  assert.deepEqual([r.state.since, r.entries.length, r.push], [null, 0, false]);
+  r = S.mergeTimer(stopped, run, LM, at('18:00:00'));
+  assert.deepEqual([r.state.since, r.entries.length, r.push], [null, 0, true]);
+});
+t('timer merge: starting on the phone while the PC runs saves the PC session once', () => {
+  const pc = started('10:00:00');
+  const r = S.mergeTimer(started('12:00:00', CVT), pc, LM, at('12:00:00'));
+  assert.deepEqual([brief(r).map((x) => x[2]), r.state.target, r.push], [[120], CVT, true]);
+  // The database reorders keys: the comparison must not depend on key order.
+  const shuffled = Object.fromEntries(Object.entries(r.state).reverse());
+  const q = S.mergeTimer(pc, shuffled, LM, at('12:01:00'));
+  assert.deepEqual([q.entries.length, q.state.target, q.push], [0, CVT, false]);
+});
+t('timer merge: a stop by the desktop circle is saved with the same id on every device', () => {
+  const run = started('10:00:00');
+  const circle = { ...run, since: null, parts: [[run.since, 1200]], done: [run.since], ended: run.since, at: at('10:20:00') };
+  const r = S.mergeTimer(run, circle, LM, at('10:20:05'));
+  assert.deepEqual([brief(r), r.state.since, r.state.parts, r.push], [[['20261205-100000-f07q', TD, 20]], null, undefined, true]);
+  assert.equal(S.mergeTimer(r.state, circle, LM, at('10:20:06')).push, true, 'the account still holds the parts');
+  assert.equal(S.mergeTimer(r.state, r.state, LM, at('10:20:06')).push, false);
+  assert.equal(S.mergeTimer(null, circle, LM, at('10:21:00')).entries[0].id, r.entries[0].id);
+  assert.equal(S.mergeTimer(run, null, LM, at('10:10:00')).push, true);
+});
+const stopAt = (st, t2) => S.stopTimer(st, at(t2)).state;
+t('timer merge: a running session nobody closed goes on, whichever device was away', () => {
+  const run = started('10:00:00');
+  for (const other of [stopAt(started('10:15:00', CVT), '10:30:00'), stopAt(started('09:50:00', CVT), '10:10:00')]) {
+    for (const [a, b] of [[run, other], [other, run]]) {
+      const r = S.mergeTimer(a, b, LM, at('12:00:00'));
+      assert.deepEqual([r.state.since, r.state.target, r.entries.length, r.push], [run.since, LM, 0, true]);
+      assert.equal(S.mergeTimer(a, r.state, LM, at('12:01:00')).push, false, 'settled');
+      assert.deepEqual(brief(S.stopTimer(r.state, at('12:00:00'))).map((x) => x[2]), [120]);
+    }
+  }
+});
+t('timer merge: a session closed on one device is not revived through a third', () => {
+  const run = started('10:00:00');
+  const laptop = stopAt(run, '11:00:00');
+  const tablet = S.mergeTimer(stopAt(started('11:15:00', CVT), '11:30:00'), run, LM, at('11:40:00')).state;
+  assert.equal(tablet.since, run.since);
+  for (const [a, b] of [[laptop, tablet], [tablet, laptop]]) {
+    const r = S.mergeTimer(a, b, LM, at('12:00:00'));
+    assert.deepEqual([r.state.since, r.entries.length, r.push], [null, 0, true]);
+  }
+});
+t('timer merge: two running sessions, the one started last goes on', () => {
+  const early = { ...started('10:00:00'), at: at('10:45:00') }; // kept going by a merge, so its last action is newer
+  const late = started('10:30:00', CVT);
+  for (const [a, b] of [[early, late], [late, early]]) {
+    const r = S.mergeTimer(a, b, LM, at('11:00:00'));
+    assert.deepEqual([r.state.since, r.state.target, brief(r).map((x) => x[2])], [late.since, CVT, [30]]);
+  }
+});
+t('timer merge: many sessions later an old running copy still does not come back', () => {
+  let st = started('08:00:00');
+  const old = st;
+  for (let i = 10; i < 40; i++) { st = stopAt(st, `08:${i}:00`); st = S.startTimer(st, LM, at(`08:${i}:30`)).state; }
+  st = stopAt(st, '08:50:00');
+  assert.equal(st.done.length, 20);
+  assert.equal(S.mergeTimer(old, st, LM, at('09:00:00')).state.since, null);
+});
+t('timer merge: the circle stopping and going on counts every minute once, however late it hears back', () => {
+  const run = started('10:00:00');
+  const pause = { ...run, since: null, parts: [[run.since, 1800]], done: [run.since], ended: run.since, at: at('10:30:00') };
+  const goOn = { ...pause, since: at('10:35:00'), at: at('10:35:00') };
+  const stop2 = { ...goOn, since: null, parts: [...pause.parts, [goOn.since, 600]], done: [run.since, goOn.since], ended: goOn.since, at: at('10:45:00') };
+  const store = new Map();
+  let st = run;
+  for (const remote of [pause, goOn, stop2, stop2]) {
+    const r = S.mergeTimer(st, remote, LM, at('10:50:00'));
+    st = r.state;
+    r.entries.forEach((e) => store.set(e.id, e.minutes));
+  }
+  assert.deepEqual([[...store.values()], st.since], [[30, 10], null]);
+  // The phone slept through all of it: its old copy does not come back.
+  const r = S.mergeTimer(run, stop2, LM, at('11:00:00'));
+  assert.deepEqual([brief(r).map((x) => x[2]), r.state.since], [[30, 10], null]);
+});
+t('timer merge: a circle from before v55 leaves the start in `at`; its stop is still a stop', () => {
+  const run = started('10:00:00');
+  const r = S.mergeTimer(run, { ...run, secs: 1200, since: null }, LM, at('10:20:05'));
+  assert.deepEqual([brief(r), r.state.since], [[['20261205-100000-f07q', TD, 20]], null]);
+});
+// ---------------------------------------------------------------- sync (fake server, no network)
+
+/** A tiny user_state + entries server with the two upsert modes the app uses. */
+function fakeServer() {
+  const srv = { entries: new Map(), state: null, posts: [], n: 0 };
+  const stamp = () => `t${String(++srv.n).padStart(6, '0')}`;
+  srv.fetch = async (url, { method, body, headers }) => {
+    const data = body ? JSON.parse(body) : null;
+    const json = (v) => ({ ok: true, status: 200, text: async () => JSON.stringify(v) });
+    if (url.includes('/user_state')) {
+      if (method === 'POST') { srv.posts.push(['state', data]); srv.state = { planner: null, deep: null, ...srv.state, ...data, updated_at: stamp() }; }
+      return json(srv.state ? [srv.state] : []);
+    }
+    if (method === 'POST') {
+      assert.equal(new Set(data.map((x) => x.id)).size, data.length, 'no id twice in one upsert');
+      const ignore = headers.Prefer.includes('ignore-duplicates');
+      const added = data.filter((x) => !(ignore && srv.entries.has(x.id)));
+      for (const x of added) srv.entries.set(x.id, { ...x, updated_at: stamp() });
+      return json(added.map((x) => ({ id: x.id })));
+    }
+    if (method === 'PATCH') { for (const [id, x] of srv.entries) if (decodeURIComponent(url).includes(id)) Object.assign(x, data, { updated_at: stamp() }); return json(null); }
+    const since = /updated_at=gt\.([^&]+)/.exec(url)?.[1] || '';
+    return json([...srv.entries.values()].filter((x) => x.updated_at > since && !(url.includes('deleted=is.false') && x.deleted)));
+  };
+  return srv;
+}
+function device(deep = null, m = new Map()) {
+  if (!m.size) m = new Map([['dp.auth.v1', JSON.stringify({ access_token: 'x', refresh_token: 'y', user: { id: 'u1', email: '' } })]]);
+  const d = { deep, planner: { days: {} }, saved: [], m };
+  d.cloud = createCloud({
+    store: { get: (k) => m.get(k) ?? null, set: (k, v) => { if (d.full && String(v).length > (m.get(k) || '').length) return false; m.set(k, v); return true; }, del: (k) => m.delete(k) },
+    validate: () => true, now: () => 0, onChange() {}, onStoreFail() { d.warned = true; },
+    getState: () => ({ planner: d.planner, deep: d.deep }),
+    setPlanner(p) { d.planner = p; },
+    mergeDeep(remote) {
+      const r = S.mergeTimer(d.deep, remote, LM, at('18:00:00'));
+      d.deep = r.state; d.saved.push(...r.entries);
+      r.entries.forEach((e) => d.cloud.put(e, { once: true }));
+      return r.push;
+    },
+  });
+  return d;
+}
+/** Supabase calls go to the fake server for the rest of the run: a late retry must never reach the real one. */
+async function withServer(fn) {
+  const srv = fakeServer();
+  withServer.real ??= globalThis.fetch;
+  globalThis.fetch = (url, opts) => (String(url).includes('supabase') ? srv.fetch(url, opts) : withServer.real(url, opts));
+  await fn(srv);
+}
+const timed = (over = {}) => ({ ...S.stopTimer(started('10:00:00'), at('10:45:00')).entries[0], ...over });
+t('sync: save, edit and remove before the first upload never jam the queue', () => withServer(async (srv) => {
+  const a = device();
+  a.cloud.put(timed(), { once: true });
+  a.cloud.put(timed({ minutes: 30 }));
+  a.cloud.put(timed({ minutes: 20 }));
+  assert.deepEqual(a.cloud.entries().map((e) => e.minutes), [20]);
+  await a.cloud.sync();
+  assert.equal(a.cloud.status().waiting, 0);
+  assert.equal(srv.entries.get(timed().id).data.minutes, 20);
+  a.cloud.put(timed({ id: '20261205-120000-aaaa' }));
+  a.cloud.put(timed({ id: '20261205-120000-aaaa', minutes: 9 }));
+  a.cloud.remove('20261205-120000-aaaa');
+  assert.equal(a.cloud.entries().length, 1);
+}));
+t('sync: the same session stopped later on a second device keeps the first, edited or removed', () => withServer(async (srv) => {
+  const a = device(); const b = device();
+  a.cloud.put(timed({ topic: 'ch. 9' }), { once: true });
+  await a.cloud.sync();
+  b.cloud.put(timed({ minutes: 400 }), { once: true });
+  await b.cloud.sync();
+  assert.deepEqual(b.cloud.entries().map((e) => [e.minutes, e.topic]), [[45, 'ch. 9']]);
+  a.cloud.remove(timed().id);
+  await a.cloud.sync();
+  const c = device();
+  c.cloud.put(timed(), { once: true });
+  await c.cloud.sync();
+  assert.equal(srv.entries.get(timed().id).deleted, true);
+  assert.deepEqual(c.cloud.entries(), []);
+}));
+t('sync: a plan edit on a stale device leaves the running timer alone', () => withServer(async (srv) => {
+  const pc = device(started('10:00:00'));
+  await pc.cloud.sync();
+  const phone = device(S.emptyTimer(TD));
+  await phone.cloud.sync();
+  assert.equal(phone.deep.since, at('10:00:00'));
+  pc.deep = S.stopTimer(pc.deep, at('10:45:00')).state;
+  pc.cloud.markStateDirty('deep');
+  await pc.cloud.sync();
+  phone.planner = { days: { x: 1 } };
+  phone.cloud.markStateDirty('planner');
+  await phone.cloud.sync();
+  assert.deepEqual(Object.keys(srv.posts.at(-1)[1]), ['planner']);
+  assert.equal(srv.state.deep.since, null);
+  assert.equal(phone.deep.since, null);
+}));
+t('sync: starting on the phone while the PC runs saves the PC session and settles', () => withServer(async (srv) => {
+  const pc = device(started('10:00:00'));
+  await pc.cloud.sync();
+  const phone = device(started('12:00:00', CVT));
+  phone.cloud.markStateDirty('deep');
+  await phone.cloud.sync();
+  await phone.cloud.sync();
+  assert.deepEqual([...srv.entries.values()].map((x) => x.data.minutes), [120]);
+  assert.equal(srv.state.deep.target.detail, 'cv');
+  await pc.cloud.sync();
+  const posts = srv.posts.length;
+  await pc.cloud.sync(); await phone.cloud.sync();
+  assert.equal(srv.posts.length, posts, 'no device keeps pushing');
+  assert.equal(srv.entries.size, 1);
+}));
+t('sync: a timer stopped while signed out reaches the account at the next sign-in', () => withServer(async (srv) => {
+  const phone = device(started('10:00:00'));
+  await phone.cloud.sync();
+  const back = device(stopAt(phone.deep, '10:45:00'), phone.m); // same cache, nothing marked for upload
+  await back.cloud.sync();
+  assert.deepEqual([srv.state.deep.since, back.deep.since], [null, null]);
+}));
+t('sync: full storage keeps the time in memory, warns, and still uploads it', () => withServer(async (srv) => {
+  const phone = device(S.emptyTimer(TD));
+  await phone.cloud.sync();
+  phone.full = true;
+  phone.cloud.put(timed(), { once: true });
+  assert.equal(phone.warned, true);
+  await phone.cloud.sync();
+  assert.equal(srv.entries.size, 1);
+}));
+t('timer rows: only today counts, hidden or unknown subjects included', () => {
+  const st = { ...S.emptyTimer('2026-12-04'), carry: { 'study:Loss Models': 42 } };
+  const es = [{ date: TD, category: 'study', subject: 'Old one', minutes: 5 }, { date: '2026-12-04', category: 'study', subject: 'X', minutes: 9 }, { date: TD, category: 'exercise', type: 'run', minutes: 30 }];
+  assert.deepEqual(S.timerRows(st, es, at('09:00:00')), { 'study:Old one': 300 });
 });
 t('roundHalfUp', () => { assert.equal(S.roundHalfUp(62.5), 63); assert.equal(S.roundHalfUp(66.67), 67); });
 t('entriesToRows / toCsv: BOM, CRLF, quoting, order', () => {
@@ -1136,7 +1429,7 @@ t('manifest has the required fields, icons exist and shortcuts point at hashes',
   const has = (size, purpose) => m.icons.some((i) => i.sizes === size && i.purpose === purpose && i.type === 'image/png');
   assert.ok(has('192x192', 'any') && has('512x512', 'any') && has('512x512', 'maskable'));
   for (const i of m.icons) assert.ok(existsSync(join(ROOT, i.src)), i.src);
-  assert.deepEqual(m.shortcuts.map((x) => [x.name, x.url]), [['Add time', './#quick-add'], ['Today', './#today']]);
+  assert.deepEqual(m.shortcuts.map((x) => [x.name, x.url]), [['Today', './#today']]);
   for (const v of [m.start_url, m.scope, ...m.icons.map((i) => i.src), ...m.shortcuts.map((x) => x.url)]) assert.ok(!v.startsWith('/') && !/^https?:/.test(v), `relative: ${v}`);
 });
 t('service worker: every precache path exists, data is network-first, no silent skipWaiting', () => {

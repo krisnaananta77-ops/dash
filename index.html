@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-VbzEYvRP13o8KlPX27rWAT6JkPovNsSQ48SWRcIbzBM='; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://wqyrnwytqlturixalhcb.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-Cdz7CsL9YlTHlP7QOCG5R8gFanZoUJjbeyVgVQFFLLM='; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://wqyrnwytqlturixalhcb.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
@@ -12,14 +12,14 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Dash</title>
 <link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=52">
+<link rel="stylesheet" href="css/style.css?v=55">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=52","./js/app.js":"./js/app.js?v=52","./js/charts.js":"./js/charts.js?v=52","./js/cloud-config.js":"./js/cloud-config.js?v=52","./js/cloud.js":"./js/cloud.js?v=52","./js/dump.js":"./js/dump.js?v=52","./js/export.js":"./js/export.js?v=52","./js/overview.js":"./js/overview.js?v=52","./js/planner.js":"./js/planner.js?v=52","./js/store.js":"./js/store.js?v=52","./js/terms.js":"./js/terms.js?v=52","./js/ui.js":"./js/ui.js?v=52"}}</script>
-<script type="module" src="js/app.js?v=52"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=55","./js/app.js":"./js/app.js?v=55","./js/calendar.js":"./js/calendar.js?v=55","./js/charts.js":"./js/charts.js?v=55","./js/cloud-config.js":"./js/cloud-config.js?v=55","./js/cloud.js":"./js/cloud.js?v=55","./js/dump.js":"./js/dump.js?v=55","./js/export.js":"./js/export.js?v=55","./js/overview.js":"./js/overview.js?v=55","./js/planner.js":"./js/planner.js?v=55","./js/store.js":"./js/store.js?v=55","./js/terms.js":"./js/terms.js?v=55","./js/ui.js":"./js/ui.js?v=55"}}</script>
+<script type="module" src="js/app.js?v=55"></script>
 </head>
 <body>
-<a class="skip" href="#deep-work">Skip to focus timer</a>
+<a class="skip" href="#deep-work">Skip to the timer list</a>
 
 <header class="top">
   <p class="brand"><img class="brand-mark" src="icons/favicon.svg" alt="" width="30" height="30">Dash</p>
@@ -44,32 +44,28 @@
   </div>
 
   <div class="view" data-view="overview">
-    <div class="dayline" id="today">
-      <div class="datebox"><b id="day-num"></b><span id="day-mon"></span></div>
-      <p class="day-goals" id="day-status" aria-live="polite"></p>
-      <div class="day-nav">
-        <button type="button" class="btn icon round" id="day-prev" aria-label="Previous day"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg></button>
-        <button type="button" class="btn icon round" id="day-next" aria-label="Next day"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
+    <div class="tm" id="deep-work" tabindex="-1">
+      <div class="tm-head" id="today">
+        <p class="tm-date" id="tm-date"></p>
+        <p class="tm-total" id="tm-total" role="timer" aria-live="off">0:00:00</p>
+        <p class="tm-sub" id="tm-sub"></p>
+      </div>
+      <p class="tm-hint only-empty">Tap play to start. Tap again to stop, and the time is saved. These subjects are examples: add your own, and take the rest off with the 3 dots.</p>
+      <div class="pair">
+        <section class="card tm-group c-study" data-cat="study" aria-labelledby="h-g-study">
+          <div class="card-head"><h2 id="h-g-study">Study</h2></div>
+        </section>
+        <section class="card tm-group c-career" data-cat="career" aria-labelledby="h-g-career">
+          <div class="card-head"><h2 id="h-g-career">Career</h2></div>
+        </section>
       </div>
     </div>
+  </div>
 
-
-    <div class="stat-row">
-      <section class="stat g-deep lg" id="deep-work" aria-labelledby="h-deep">
-        <h2 id="h-deep">Focus timer</h2>
-        <button type="button" class="dw-toggle" id="dw-toggle" aria-label="Start focus timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8.5 5.6c0-1.1 1.2-1.8 2.2-1.2l8.6 5.6c.9.6.9 1.9 0 2.5l-8.6 5.6c-1 .6-2.2-.1-2.2-1.2z"/><g class="i-pause"><rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/></g></svg></button>
-        <div class="dw-for"><span class="sr" id="l-dw-target">Time counts for</span><select id="dw-target" aria-labelledby="l-dw-target"></select></div>
-        <a class="btn small dw-empty" id="dw-empty" href="#terms" hidden>Add your Study &amp; CV list</a>
-        <p class="stat-num dw-time" id="dw-time" role="timer">0<span class="unit">h</span> 00<span class="unit">m</span> 00<span class="unit">s</span></p>
-        <p class="dw-hint" id="dw-hint" aria-live="polite"></p>
-        <div class="dw-actions">
-          <button type="button" class="btn dw-save" id="dw-log">Save time</button>
-          <button type="button" class="link-btn" id="dw-reset">Reset</button>
-        </div>
-      </section>
-      <section class="stat g-study c-study lg" aria-labelledby="h-g-study"><h2 id="h-g-study">Study</h2><div class="stat-foot" data-cat="study"></div></section>
-      <section class="stat g-career c-career lg" aria-labelledby="h-g-career"><h2 id="h-g-career">Career</h2><div class="stat-foot" data-cat="career"></div></section>
-    </div>
+  <div class="view" data-view="planner" hidden>
+  <section class="card area-plan lg" id="planning" aria-labelledby="h-plan">
+    <h2 id="h-plan">Plan</h2>
+  </section>
 
     <section class="card area-dump" id="brain-dump" aria-labelledby="h-dump">
       <div class="bd-head">
@@ -83,29 +79,6 @@
       <p class="err bd-err" id="bd-err" aria-live="polite"></p>
       <ul class="bd-list" id="bd-list" aria-label="Brain dump"></ul>
     </section>
-
-    <section class="card area-timeline lg" aria-labelledby="h-timeline">
-      <div class="card-head">
-        <h2 id="h-timeline">Today's plan <span class="head-sub" id="tl-count">0 tasks</span></h2>
-        <button type="button" class="btn steel small js-goto" data-goto="planner">Open Plan</button>
-      </div>
-      <ul class="tl" id="timeline"></ul>
-    </section>
-    <section class="card area-chart lg" aria-labelledby="h-chart">
-      <div class="card-head">
-        <h2 id="h-chart">This week</h2>
-        <p class="wk-sum"><span id="week-total">Total 0 min</span><span class="wk-trend" id="week-trend" hidden></span></p>
-      </div>
-      <div class="chart-wrap hide-empty" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
-      <p class="wk-empty only-empty muted">The chart fills in once you add time.</p>
-    </section>
-
-  </div>
-
-  <div class="view" data-view="planner" hidden>
-  <section class="card area-plan lg" id="planning" aria-labelledby="h-plan">
-    <h2 id="h-plan">Plan</h2>
-  </section>
   </div>
 
   <div class="view" data-view="log" hidden>
@@ -117,7 +90,7 @@
 
     <section class="card area-terms lg" id="terms" aria-labelledby="h-terms" tabindex="-1" hidden>
       <h2 id="h-terms">Study &amp; CV</h2>
-      <p class="muted terms-lead">These lists fill the Focus timer and the save popup.</p>
+      <p class="muted terms-lead">These lists are the rows on Today.</p>
       <div id="terms-body"></div>
     </section>
 
@@ -173,9 +146,42 @@
   </div>
 
   <div class="view" data-view="goals" hidden>
-    <section class="card goals-empty only-empty" aria-labelledby="h-goals-empty">
-      <h2 id="h-goals-empty">Your progress shows here</h2>
-      <p class="muted">Add time once and you will see your streaks and the last 12 weeks.</p>
+    <section class="card area-cal" id="hours" aria-labelledby="h-hours">
+      <div class="cal-month">
+        <div class="card-head">
+          <h2 id="h-hours">Study hours</h2>
+          <div class="cal-nav">
+            <button type="button" class="btn icon" id="cal-prev" aria-label="Previous month"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5.5 5.5 5.5 5.5"/></svg></button>
+            <span class="cal-title" id="cal-title" aria-live="polite"></span>
+            <button type="button" class="btn icon" id="cal-next" aria-label="Next month"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg></button>
+          </div>
+        </div>
+        <div class="cal-week" id="cal-week" aria-hidden="true"></div>
+        <div class="cal-grid" id="cal-grid" role="group" aria-label="Days of the month. Arrow keys move between days."></div>
+        <p class="heat-legend" role="img" aria-label="Color scale, less to more: 0, under 2h, 2 to 4h, 4 to 6h, 6 to 8h, 8h or more"><span class="lg-l">Less</span><span class="swatch l0"></span><span class="swatch l1"></span><span class="swatch l2"></span><span class="swatch l3"></span><span class="swatch l4"></span><span class="swatch l5"></span><span class="lg-r">More</span></p>
+      </div>
+      <div class="cal-detail">
+        <div class="chips seg" id="cal-mode" role="radiogroup" aria-label="Show totals for">
+          <label class="chip"><input type="radio" name="cal-mode" value="day" checked><span>Day</span></label>
+          <label class="chip"><input type="radio" name="cal-mode" value="week"><span>Week</span></label>
+          <label class="chip"><input type="radio" name="cal-mode" value="month"><span>Month</span></label>
+          <span class="pill" aria-hidden="true"></span>
+        </div>
+        <div aria-live="polite">
+          <p class="cal-label" id="cal-label"></p>
+          <p class="cal-total" id="cal-total"></p>
+          <p class="cal-active" id="cal-active"></p>
+        </div>
+        <ul class="by-list" id="cal-items"></ul>
+        <button type="button" class="link-btn underline" id="cal-edit" hidden>Edit this day</button>
+      </div>
+    </section>
+    <section class="card area-chart lg hide-empty" aria-labelledby="h-chart">
+      <div class="card-head">
+        <h2 id="h-chart">This week</h2>
+        <p class="wk-sum" id="week-total"></p>
+      </div>
+      <div class="chart-wrap" id="chart-wrap"><canvas id="week-chart" role="img" aria-label="Stacked bars of minutes per day this week"></canvas></div>
     </section>
     <section class="card area-review hide-empty" aria-labelledby="h-review">
       <div class="card-head">
@@ -197,26 +203,13 @@
         <ul class="streaks" id="streaks"></ul>
       </section>
     </div>
-    <div class="pair hide-empty">
-      <section class="card area-by" aria-labelledby="h-by">
-        <h2 id="h-by">This month by subject</h2>
-        <ul class="by-list" id="by-item"></ul>
-      </section>
-      <section class="card area-heat" aria-labelledby="h-heat">
-        <h2 id="h-heat">Last 12 weeks</h2>
-        <div id="heatmap"></div>
-      </section>
-    </div>
   </div>
 </main>
 
 
 <dialog class="sheet" id="save-sheet" aria-labelledby="h-add">
-  <h2 id="h-add">Save focus time</h2>
+  <h2 id="h-add">Add missed time</h2>
     <form id="add-form" novalidate autocomplete="off">
-      <div class="qa-timer" id="qa-timer" hidden>
-        <p class="qa-timer-t"></p>
-      </div>
       <div class="field f-task" hidden>
         <label for="f-task">Plan task</label>
         <select id="f-task" name="task"></select>
@@ -227,7 +220,7 @@
       </fieldset>
       <div class="field f-minutes">
         <label for="f-minutes">Minutes</label>
-        <input id="f-minutes" name="minutes" type="text" readonly aria-describedby="e-minutes">
+        <input id="f-minutes" name="minutes" type="text" aria-describedby="e-minutes">
         <div class="presets" role="group" aria-label="Minute presets"></div>
         <p class="err" id="e-minutes" aria-live="polite"></p>
       </div>
@@ -256,7 +249,7 @@
       </details>
       <div class="submit-row">
         <button type="button" class="btn ghost" id="sheet-cancel">Not now</button>
-        <button type="submit" class="btn primary" id="add-btn">Save time</button>
+        <button type="submit" class="btn primary" id="add-btn">Add time</button>
         <p class="err form-err" id="e-form" aria-live="polite"></p>
       </div>
     </form>

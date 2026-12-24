@@ -96,3 +96,11 @@
 - Repo `daily-progress` renamed to `dash`: live at https://krisnaananta77-ops.github.io/dash/. Same origin, so localStorage (entries, sign-in, timer, planner) carries over.
 - New public repo `daily-progress` only redirects the old link to `/dash/`, keeping path, query and `#` (sign-in tokens), and unregisters the old `/daily-progress/` service worker.
 - **Krisna to do:** Supabase → Authentication → URL Configuration: Site URL and Redirect URLs to `https://krisnaananta77-ops.github.io/dash/`; reinstall the Android app from the new link.
+
+## 2026-12-24: v55, a simpler Today and a study-hours calendar
+- **Request (Krisna):** simplify the structure so a first-time visitor can try the main features easily. Reference: YPT's timer list and month calendar. Focus on the main dashboard and the study hours. Only the structure is taken; the look stays Dash.
+- **Today:** one big total, then a play button per subject. Stop saves the time at once (toast with Edit), so the save popup is only for missed time and edits. Subjects are added and removed on the spot.
+- **Progress:** month calendar with hours per day and Day / Week / Month totals. It replaces the 12-week heatmap and "This month by subject".
+- **Moved:** Brain dump to Plan, the This week chart to Progress. Today's plan is only on Plan; Today shows "1/3 tasks done".
+- **Sync:** the timer is merged between devices instead of overwritten, and a session saved on two devices is stored once.
+- **Desktop circle:** same timer state; quit and open it once after updating.

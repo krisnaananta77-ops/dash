@@ -863,20 +863,214 @@ export function heatLevel(total) {
   return i === -1 ? HEAT_BANDS.length + 1 : i + 1;
 }
 
-/** Flat list of {date,col,row,total,level,future}; col 0 is the oldest week, row 0 is Monday. */
-export function heatCells(entries, today, weeks = 12, config = DEFAULT_CONFIG) {
-  const sum = config.targets.study + config.targets.exercise + config.targets.career;
+/** Add n months to 'YYYY-MM'. */
+export function addMonths(month, n) {
+  const k = +month.slice(0, 4) * 12 + (+month.slice(5, 7) - 1) + n;
+  return `${String(Math.floor(k / 12)).padStart(4, '0')}-${String((k % 12) + 1).padStart(2, '0')}`;
+}
+export const monthEnd = (month) => addDays(`${addMonths(month, 1)}-01`, -1);
+
+/** Study-hours calendar: blanks before day 1 (Monday first) and one cell per day of 'YYYY-MM'. */
+export function monthCells(entries, month, today) {
   const byDate = totalsByDate(entries);
-  const first = addDays(weekStart(today), -7 * (weeks - 1));
-  const cells = [];
-  for (let col = 0; col < weeks; col++) {
-    for (let row = 0; row < 7; row++) {
-      const date = addDays(first, col * 7 + row);
+  const first = `${month}-01`;
+  return {
+    lead: weekdayIndex(first),
+    days: dateRange(first, monthEnd(month)).map((date) => {
       const total = byDate.get(date)?.total || 0;
-      cells.push({ date, col, row, total, level: heatLevel(total), future: date > today });
+      return { date, total, level: heatLevel(total), future: date > today };
+    }),
+  };
+}
+
+/** Totals for the day, its Mon-Sun week or its month. days = days so far in the period, active = days with time. */
+export function periodReport(entries, date, mode, today) {
+  const from = mode === 'day' ? date : mode === 'week' ? weekStart(date) : `${date.slice(0, 7)}-01`;
+  const to = mode === 'day' ? date : mode === 'week' ? addDays(from, 6) : monthEnd(date.slice(0, 7));
+  const inside = entries.filter((e) => e.date >= from && e.date <= to && e.minutes > 0);
+  const last = to < today ? to : today;
+  return {
+    mode, from, to,
+    total: inside.reduce((n, e) => n + e.minutes, 0),
+    active: new Set(inside.map((e) => e.date)).size,
+    days: last < from ? 0 : diffDays(last, from) + 1,
+    items: timeByItem(inside, from, to),
+  };
+}
+
+// ---------------------------------------------------------------- timer
+// One timer per person, shared by every device (user_state.deep). State:
+//   date    the day `carry` belongs to
+//   secs    always 0; above 0 comes from a version before v55 that stopped a session and did not save it
+//   parts   only from the desktop circle: [start, seconds] of sessions it stopped. Dash saves them and drops the field
+//   since   start of the running session in Jakarta seconds, or null
+//   target  {category, detail}
+//   carry   seconds under a full minute per subject on `date`, e.g. {'study:Loss Models': 42}
+//   ended   `since` of the last closed session; at = when the last action happened
+//   done    `since` of the last 20 closed sessions, so a device that was away can tell a closed session from an unknown one
+// Nothing is written by a tick, at midnight or on wake: days are cut when a session closes.
+
+const DAY_SECS = 86400;
+/** Longest run that counts. A timer left on overnight or for days stops counting here. */
+export const MAX_RUN = 12 * 3600;
+const two = (n) => String(n).padStart(2, '0');
+
+/** Seconds on the Jakarta wall clock since 1970-01-01 00:00, from {date, time}. */
+export function toSecs({ date, time }) {
+  const [h, m, s] = time.split(':').map(Number);
+  return dayNumber(date) * DAY_SECS + h * 3600 + m * 60 + s;
+}
+export function fromSecs(n) {
+  const d = Math.floor(n / DAY_SECS);
+  const r = n - d * DAY_SECS;
+  const date = fromDayNumber(d);
+  const time = `${two(Math.floor(r / 3600))}:${two(Math.floor(r / 60) % 60)}:${two(r % 60)}`;
+  return { date, time, iso: `${date}T${time}${OFFSET}` };
+}
+export const timerKey = (target) => `${target.category}:${target.detail}`;
+export const timerTarget = (key) => { const i = key.indexOf(':'); return { category: key.slice(0, i), detail: key.slice(i + 1) }; };
+
+/** The same start and subject give the same entry id on every device, so one session is never saved twice. */
+export function sessionId(from, key) {
+  let h = 0;
+  for (const c of key) h = (h * 31 + c.codePointAt(0)) % 1679616;
+  return makeId(fromSecs(from).iso, () => 0).slice(0, 16) + h.toString(36).padStart(4, '0');
+}
+
+export const emptyTimer = (date) => ({ date, secs: 0, since: null, target: null, carry: {}, ended: 0, at: 0, done: [] });
+const DONE_MAX = 20;
+const addDone = (a, b) => [...new Set([...a, ...b])].sort((x, y) => x - y).slice(-DONE_MAX);
+
+/** Entries for a session [from, to), cut at each midnight; seconds under a minute roll on. */
+function sessionEntries(from, to, target, carry) {
+  const end = Math.min(Math.max(from, to), from + MAX_RUN);
+  const key = timerKey(target);
+  const entries = [];
+  let rest = carry;
+  let date = fromSecs(from).date;
+  for (let a = from; a < end;) {
+    const b = Math.min(end, (Math.floor(a / DAY_SECS) + 1) * DAY_SECS);
+    const t = b - a + rest;
+    const minutes = Math.floor(t / 60);
+    rest = t % 60;
+    date = fromSecs(a).date;
+    if (minutes) {
+      const detail = target.category === 'study' ? { subject: target.detail } : { activity: target.detail };
+      entries.push({ ...makeEntry({ date, category: target.category, minutes, deep: true, ...detail }, fromSecs(a), 'browser'), id: sessionId(a, key) });
+    }
+    a = b;
+  }
+  return { entries, rest, date };
+}
+
+function closeSession(st, from, to, at) {
+  const key = timerKey(st.target);
+  const today = fromSecs(at).date;
+  const r = sessionEntries(from, to, st.target, fromSecs(from).date === st.date ? st.carry[key] || 0 : 0);
+  const carry = st.date === today ? { ...st.carry } : {};
+  delete carry[key];
+  if (r.rest && r.date === today) carry[key] = r.rest;
+  return { state: { ...st, date: today, secs: 0, since: null, carry, ended: Math.max(st.ended, from), at, done: addDone(st.done, [from]) }, entries: r.entries };
+}
+
+const okTimerTarget = (t) => !!t && (t.category === 'study' || t.category === 'career') && typeof t.detail === 'string' && t.detail !== '';
+const int = (v) => (Number.isFinite(v) ? Math.floor(v) : null);
+
+/** Stored or synced state in today's shape. Entries come back when it held a session that was never saved. */
+export function readTimer(raw, fallback, now) {
+  if (!isPlain(raw) || !isValidISODate(raw.date) || !Number.isFinite(raw.secs)) return { state: emptyTimer(fromSecs(now).date), entries: [] };
+  const carry = {};
+  if (isPlain(raw.carry)) for (const [k, v] of Object.entries(raw.carry)) if (Number.isInteger(v) && v > 0 && v < 60) carry[k] = v;
+  const st = {
+    date: raw.date, secs: 0, since: int(raw.since), target: okTimerTarget(raw.target) ? { category: raw.target.category, detail: raw.target.detail } : fallback,
+    carry, ended: int(raw.ended) || 0, at: int(raw.at) || 0,
+    done: Array.isArray(raw.done) ? addDone(raw.done.filter(Number.isInteger), []) : [],
+  };
+  if (st.since !== null && !st.target) st.since = null;
+  // Sessions stopped on the desktop circle. Each keeps its own start, so one that is saved already gets the same id.
+  const entries = [];
+  const parts = Array.isArray(raw.parts) ? raw.parts.filter((p) => Array.isArray(p) && Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[1] > 0) : [];
+  if (parts.length && st.target) {
+    let done = { ...st, since: null };
+    for (const [from, len] of parts) {
+      const r = closeSession(done, from, from + len, from + len);
+      done = r.state;
+      entries.push(...r.entries);
+    }
+    Object.assign(st, done, { since: st.since, at: Math.max(st.at, done.at) });
+  }
+  // `secs` comes from a Dash or a circle from before v55.
+  const secs = Math.max(0, Math.floor(raw.secs));
+  if (st.since !== null) { st.since -= secs; st.at = Math.max(st.at, st.since); return { state: st, entries }; }
+  if (secs > 0 && st.target) {
+    // That circle leaves `at` on the start; without `at`, count from 00:00:01, an id no midnight cut can have.
+    const from = st.at || dayNumber(st.date) * DAY_SECS + 1;
+    return closeSession(st, from, from + secs, from + secs);
+  }
+  return { state: st, entries };
+}
+
+const actionAt = (st, now) => Math.max(now, st.at + 1);
+
+export function stopTimer(st, now) {
+  return st.since === null ? { state: st, entries: [] } : closeSession(st, st.since, now, actionAt(st, now));
+}
+
+/** Start a subject. A running one is stopped and its entries come back. */
+export function startTimer(st, target, now) {
+  const r = stopTimer(st, now);
+  const { date } = fromSecs(now);
+  const since = Math.max(now, r.state.ended + 1);
+  return {
+    state: { ...r.state, date, carry: r.state.date === date ? r.state.carry : {}, target, since, at: Math.max(actionAt(r.state, now), since) },
+    entries: r.entries,
+  };
+}
+
+const sameTimer = (a, b) => ['date', 'secs', 'since', 'ended', 'at'].every((k) => (a[k] ?? null) === (b[k] ?? null))
+  && (a.target ? timerKey(a.target) : '') === (b.target ? timerKey(b.target) : '')
+  && Object.keys({ ...a.carry, ...b.carry }).every((k) => a.carry?.[k] === b.carry?.[k])
+  && JSON.stringify(a.done) === JSON.stringify(b.done) && !b.parts?.length;
+
+/**
+ * Two devices, one timer: the newest action wins. A running session it did not know about is never dropped:
+ * it goes on, or it is closed and saved when another one has started since. One that is known to be closed stays closed.
+ * push = the other side needs this result.
+ */
+export function mergeTimer(localRaw, remoteRaw, fallback, now) {
+  const a = readTimer(localRaw, fallback, now);
+  const b = readTimer(remoteRaw, fallback, now);
+  let [hi, lo] = !remoteRaw || a.state.at > b.state.at ? [a.state, b.state] : [b.state, a.state];
+  let entries = [...a.entries, ...b.entries];
+  // Older than everything on a full list: closed long ago.
+  const closed = (list, s) => list.includes(s) || (list.length === DONE_MAX && s < list[0]);
+  if (hi.since !== null && lo.done.includes(hi.since)) hi = { ...hi, since: null, at: hi.at + 1 };
+  if (lo.since !== null && lo.since !== hi.since && lo.since !== hi.ended && !closed(hi.done, lo.since)) {
+    if (hi.since === null) hi = { ...hi, since: lo.since, target: lo.target, at: hi.at + 1 };
+    else {
+      // Both run: the one started last goes on, the other ends where it began.
+      const [first, last] = lo.since < hi.since ? [lo, hi] : [hi, lo];
+      entries.push(...sessionEntries(first.since, last.since, first.target, 0).entries);
+      hi = { ...hi, since: last.since, target: last.target, at: last === hi ? hi.at : hi.at + 1, ended: Math.max(hi.ended, first.since), done: addDone(hi.done, [first.since]) };
     }
   }
-  return cells;
+  hi = { ...hi, done: addDone(hi.done, lo.done) };
+  entries = entries.filter((e, i) => entries.findIndex((x) => x.id === e.id) === i);
+  return { state: hi, entries, push: !isPlain(remoteRaw) || !sameTimer(hi, remoteRaw) };
+}
+
+/** Seconds per subject today: saved minutes + leftover seconds + the running session since 00:00. */
+export function timerRows(st, entries, now) {
+  const today = fromSecs(now).date;
+  const rows = {};
+  const add = (k, n) => { rows[k] = (rows[k] || 0) + n; };
+  for (const e of entries) {
+    if (e.date !== today || (e.category !== 'study' && e.category !== 'career')) continue;
+    add(`${e.category}:${e.subject || e.activity}`, e.minutes * 60);
+  }
+  if (st.date === today) for (const [k, v] of Object.entries(st.carry)) add(k, v);
+  if (st.since !== null) add(timerKey(st.target), Math.max(0, Math.min(now, st.since + MAX_RUN) - Math.max(st.since, dayNumber(today) * DAY_SECS)));
+  return rows;
 }
 
 // ---------------------------------------------------------------- export rows

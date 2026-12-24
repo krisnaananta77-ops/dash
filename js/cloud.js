@@ -14,7 +14,10 @@ export const cloudConfigured = () => /^https:\/\/\S+$/.test(SUPABASE_URL) && SUP
  *   store: {get, set, del},
  *   validate(entry) -> boolean,      entries from the server that fail are skipped
  *   getState() -> {planner, deep},   local Planner + Deep Work state
- *   setState({planner, deep}),       apply state that came from another device
+ *   setPlanner(planner),             apply plans that came from another device
+ *   mergeDeep(deep) -> boolean,      merge the account's timer into this device's; true = the account needs the result
+ *   now() -> seconds,
+ *   onStoreFail(),                   a change could not be stored on this device (storage full)
  *   onChange(),                      entries, state or status changed: re-render
  * }
  */
@@ -24,14 +27,16 @@ export function createCloud(opts) {
   const writeJson = (k, v) => store.set(k, JSON.stringify(v));
 
   let session = readJson(AUTH_KEY);
-  let cache = null; // {since, entries:{id: entry}, stateAt, stateDirty}
-  let outbox = []; // [{op:'put', entry} | {op:'del', id}]
+  let cache = null; // {since, entries:{id: entry}, stateAt, stateDirty:{planner, deep}}
+  let outbox = []; // [{op:'put', entry, once?} | {op:'del', id}]; once = only if the account does not have this id yet
   let status = { state: 'idle', error: '' };
+  let unstored = false; // the last write of the outbox failed: the queue in memory is the only copy
   let running = null;
   let again = false;
   let debounce = null;
   let refreshing = null;
-  let stateRev = 0;
+  const stateRev = { planner: 0, deep: 0 };
+  let lastOk = 0; // when the last sync finished
   let started = false;
 
   const uid = () => session?.user?.id || '';
@@ -40,13 +45,19 @@ export function createCloud(opts) {
   const setStatus = (state, error = '') => { status = { state, error }; emit(); };
 
   function loadUser() {
-    cache = readJson(key('cloud')) || { since: '', entries: {}, stateAt: '', stateDirty: false };
-    outbox = readJson(key('outbox')) || [];
+    cache = readJson(key('cloud')) || { since: '', entries: {}, stateAt: '' };
+    const d = cache.stateDirty; // before v53 one flag covered both
+    cache.stateDirty = { planner: d === true || !!d?.planner, deep: d === true || !!d?.deep };
+    reloadOutbox();
   }
+  // Another tab may have saved or sent something since this one last looked.
+  function reloadOutbox() { if (!unstored) outbox = readJson(key('outbox')) || []; }
   function persist() {
     if (!uid()) return;
     writeJson(key('cloud'), cache);
-    writeJson(key('outbox'), outbox);
+    const failed = !writeJson(key('outbox'), outbox);
+    if (failed && !unstored) opts.onStoreFail?.();
+    unstored = failed;
   }
   if (session) loadUser();
 
@@ -60,6 +71,7 @@ export function createCloud(opts) {
     store.del(AUTH_KEY);
     cache = null;
     outbox = [];
+    unstored = false;
     setStatus('signedout', message || '');
   }
 
@@ -161,18 +173,28 @@ export function createCloud(opts) {
   }
   const unsent = () => new Set(outbox.filter((o) => o.op === 'put').map((o) => o.entry.id));
 
-  function put(entry) { outbox.push({ op: 'put', entry }); persist(); schedule(); }
-  function remove(id) {
-    const i = outbox.findIndex((o) => o.op === 'put' && o.entry.id === id);
-    if (i >= 0 && !cache.entries[id]) outbox.splice(i, 1); // never reached the server: just forget it
-    else outbox.push({ op: 'del', id });
+  /** once: a timer session, whose id is the same on every device. The first one saved wins. */
+  function put(entry, { once = false } = {}) {
+    reloadOutbox();
+    if (once && entries().some((e) => e.id === entry.id)) return;
+    // One upsert may not hold the same id twice, so a newer version replaces a waiting one.
+    if (!once) outbox = outbox.filter((o) => !(o.op === 'put' && !o.once && o.entry.id === entry.id));
+    outbox.push(once ? { op: 'put', entry, once } : { op: 'put', entry });
     persist();
     schedule();
   }
-  function markStateDirty() {
+  function remove(id) {
+    reloadOutbox();
+    outbox = outbox.filter((o) => !(o.op === 'put' && o.entry.id === id));
+    outbox.push({ op: 'del', id });
+    persist();
+    schedule();
+  }
+  /** part = 'planner' | 'deep': only the changed column is sent, so a plan edit never overwrites another device's timer. */
+  function markStateDirty(part) {
     if (!cache) return;
-    stateRev++;
-    cache.stateDirty = true;
+    stateRev[part]++;
+    cache.stateDirty[part] = true;
     persist();
     schedule();
   }
@@ -200,47 +222,64 @@ export function createCloud(opts) {
   }
 
   async function syncState() {
-    if (cache.stateDirty) {
-      const rev = stateRev;
-      const rows = await call('/rest/v1/user_state?on_conflict=user_id', {
-        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: opts.getState(),
-      });
-      if (rev === stateRev) cache.stateDirty = false;
-      if (rows?.[0]?.updated_at) cache.stateAt = rows[0].updated_at;
-      return;
-    }
+    const dirty = cache.stateDirty;
     const rows = await call('/rest/v1/user_state?select=planner,deep,updated_at') || [];
     const row = rows[0];
     if (!row) {
       // First sign-in for this account: this device's plans become the account's plans.
-      if (!cache.stateAt) { cache.stateDirty = true; await syncState(); }
-      return;
-    }
-    if (row.updated_at !== cache.stateAt) {
+      if (!cache.stateAt) { dirty.planner = true; dirty.deep = true; }
+    } else if (row.updated_at !== cache.stateAt) {
       cache.stateAt = row.updated_at;
-      opts.setState({ planner: row.planner, deep: row.deep });
+      if (row.planner && !dirty.planner) opts.setPlanner(row.planner);
     }
+    // Always: the timer may have changed here while signed out, when nothing marks it for upload.
+    if (row && opts.mergeDeep(row.deep)) dirty.deep = true;
+    const parts = ['planner', 'deep'].filter((k) => dirty[k]);
+    if (!parts.length) return;
+    const rev = { ...stateRev };
+    const mine = opts.getState();
+    const sent = await call('/rest/v1/user_state?on_conflict=user_id', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: Object.fromEntries(parts.map((k) => [k, mine[k]])),
+    });
+    for (const k of parts) if (rev[k] === stateRev[k]) dirty[k] = false;
+    if (sent?.[0]?.updated_at) cache.stateAt = sent[0].updated_at;
   }
 
+  const row = (o) => ({ id: o.entry.id, data: o.entry, deleted: false });
+
   async function syncOnce(full) {
+    reloadOutbox();
     const batch = outbox.slice();
-    const puts = batch.filter((o) => o.op === 'put');
+    const once = batch.filter((o) => o.op === 'put' && o.once);
+    const puts = batch.filter((o) => o.op === 'put' && !o.once);
     const dels = batch.filter((o) => o.op === 'del');
+    let known = true;
+    if (once.length) {
+      // An existing row wins, also an edited or removed one: another device already saved this session.
+      const added = await call('/rest/v1/entries?on_conflict=user_id,id&select=id', {
+        method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: once.map(row),
+      });
+      const ids = new Set((added || []).map((r) => r.id));
+      known = once.every((o) => ids.has(o.entry.id));
+    }
     if (puts.length) {
       await call('/rest/v1/entries?on_conflict=user_id,id', {
-        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: puts.map((o) => ({ id: o.entry.id, data: o.entry, deleted: false })),
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: puts.map(row),
       });
     }
     if (dels.length) {
       const ids = dels.map((o) => `"${o.id}"`).join(',');
       await call(`/rest/v1/entries?id=in.(${encodeURIComponent(ids)})`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { deleted: true } });
     }
-    for (const o of puts) cache.entries[o.entry.id] = o.entry;
+    for (const o of [...once, ...puts]) cache.entries[o.entry.id] = o.entry;
     for (const o of dels) delete cache.entries[o.id];
-    outbox = outbox.filter((o) => !batch.includes(o));
+    // Compared as text: the queue may have been read again from storage meanwhile.
+    reloadOutbox();
+    const done = new Set(batch.map((o) => JSON.stringify(o)));
+    outbox = outbox.filter((o) => !done.has(JSON.stringify(o)));
     persist();
-    await pull(full || !cache.since);
+    await pull(full || !cache.since || !known);
     await syncState();
     persist();
   }
@@ -252,6 +291,7 @@ export function createCloud(opts) {
       setStatus('syncing');
       try {
         await syncOnce(full);
+        lastOk = opts.now();
         setStatus('ok');
       } catch (e) {
         if (session) setStatus(navigator.onLine === false ? 'offline' : 'error', e.message);
@@ -278,13 +318,20 @@ export function createCloud(opts) {
     window.addEventListener('offline', () => { if (session) setStatus('offline'); });
   }
 
-  /** Entries made on this device before signing in move into the account. */
+  /** Entries made on this device before signing in move into the account. False when the queue could not be stored: keep the originals. */
   function adopt(list) {
-    if (!session || !list.length) return;
+    if (!session || !list.length) return true;
     const have = new Set(entries().map((e) => e.id));
-    for (const e of list) if (!have.has(e.id)) outbox.push({ op: 'put', entry: e });
+    for (const e of list) if (!have.has(e.id)) outbox.push({ op: 'put', entry: e, once: true });
     persist();
     schedule();
+    return !unstored;
+  }
+
+  /** Before a tap ends a running session: hear from the account first if this device has been away. Never waits over 2 s. */
+  async function fresh() {
+    if (!session || !cloudConfigured() || navigator.onLine === false || opts.now() - lastOk < 60) return;
+    await Promise.race([sync(), new Promise((done) => setTimeout(done, 2000))]);
   }
 
   return {
@@ -292,6 +339,10 @@ export function createCloud(opts) {
     signedIn: () => !!session,
     email: () => session?.user?.email || '',
     status: () => ({ ...status, waiting: outbox.length }),
+    /** Anything not in the account yet, timer and plans included. */
+    unsaved: () => outbox.length + (cache?.stateDirty.planner ? 1 : 0) + (cache?.stateDirty.deep ? 1 : 0),
+    reload: () => { if (session) reloadOutbox(); },
+    fresh,
     consumeRedirect, providers, sendLink, verifyCode, signInWithGoogle, signOut,
     entries, unsent, put, remove, adopt, markStateDirty, sync, start,
   };

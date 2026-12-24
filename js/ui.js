@@ -26,6 +26,19 @@ export function el(tag, props = {}, ...kids) {
   return n;
 }
 
+/** One stroke icon from the 24 px line set (decorative: the button carries the name). */
+export function svgIcon(d, cls) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  if (cls) svg.setAttribute('class', cls);
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', d);
+  svg.append(p);
+  return svg;
+}
+
 export const clear = (n) => { n.replaceChildren(); return n; };
 export const prettyDate = (iso) => `${WEEKDAY_NAMES[weekdayIndex(iso)]} ${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
 export const niceName = (s) => String(s).replace(/-/g, ' ');
@@ -45,22 +58,22 @@ export function renderStreaks(root, s) {
   }
 }
 
-/** Progress tab: three numbers (this week, best day, daily average) and time per subject this month. */
+/** Progress tab: best day and daily average. */
 export function renderSummary(root, s) {
   clear(root);
-  const d = s.week.delta;
-  const vs = vsLastWeek(d, s.week.lastMinutes);
-  const tile = (label, value, sub, cls = '') => el('li', { class: `sum-tile ${cls}` },
+  const tile = (label, value, sub) => el('li', { class: 'sum-tile' },
     el('span', { class: 'sum-l', text: label }), el('span', { class: 'sum-n', text: value }), el('span', { class: 'sum-s muted', text: sub }));
   root.append(
-    tile('This week', fmtHM(s.week.minutes), vs, d > 0 ? 'up' : d < 0 ? 'down' : ''),
     tile('Best day', s.best ? fmtHM(s.best.minutes) : '\u2013', s.best ? prettyDate(s.best.date) : 'no time yet'),
     tile('Daily average', fmtHM(s.avg.minutes), `last 30 days \u00b7 ${s.avg.activeDays} active`),
   );
 }
 
-/** "Loss Models", "CV", "Case competition": the same names the "This month by subject" list uses. */
-function itemName(category, raw0) {
+/** Write text only when it changed, so a screen reader does not repeat it on every sync. */
+export const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+/** "Loss Models", "CV", "Case competition": the same names everywhere. */
+export function itemName(category, raw0) {
   const raw = category === 'career' ? niceName(raw0) : raw0;
   return raw.length <= 3 ? raw.toUpperCase() : raw[0].toUpperCase() + raw.slice(1);
 }
@@ -92,7 +105,7 @@ export function renderByItem(root, rows, emptyText) {
   clear(root);
   if (!rows.length) { root.append(el('p', { class: 'empty muted', text: emptyText })); return; }
   const top = rows[0].minutes;
-  for (const r of rows.slice(0, 8)) {
+  for (const r of rows) {
     const name = itemName(r.category, r.name);
     root.append(el('li', { class: `by-row c-${r.category}` },
       el('span', { class: 'by-name' }, el('span', { class: 'by-cat', text: CAT_LABEL[r.category] }), ` ${name}`),
@@ -135,12 +148,13 @@ export function renderPendingBar(root, { badge, local, showLocal }, exportable) 
 
 // ---------------------------------------------------------------- toast and banners
 
-/** action = {label, onClick, ms}: adds one button (e.g. Undo) and keeps the toast for ms. */
+/** action = {label, onClick, ms, tag}: a label adds one button (e.g. Undo), ms sets how long it stays, a new toast replaces the last one with its tag. */
 export function toast(msg, kind = 'ok', action) {
   const host = document.getElementById('toasts');
-  const t = el('p', { class: `toast ${kind}${action ? ' has-action' : ''}` }, el('span', { text: msg }));
+  if (action?.tag) host.querySelector(`[data-tag="${action.tag}"]`)?.remove();
+  const t = el('p', { class: `toast ${kind}${action?.label ? ' has-action' : ''}`, 'data-tag': action?.tag }, el('span', { text: msg }));
   let timer = 0;
-  if (action) {
+  if (action?.label) {
     t.append(el('button', {
       type: 'button', class: 'toast-act', text: action.label,
       onclick: () => { clearTimeout(timer); t.remove(); action.onClick(); },
@@ -247,8 +261,8 @@ const PRESETS = [30, 45, 60, 90];
 const PATH_TO_FIELD = { minutes: 'minutes', subject: 'detail', type: 'detail', activity: 'detail', topic: 'extra', intensity: 'extra', output: 'extra', notes: 'notes', date: 'date' };
 
 /**
- * ctx = {getConfig(), today, last, getNow(), getTasks(date), onSubmit(entry, lastValues, fromTimer, editing, taskId), addTerm(cat, text), hideTerm(cat, value)}
- * Returns {focusMinutes, setToday(date)}.
+ * ctx = {getConfig(), today, last, getNow(), getTasks(date), onSubmit(entry, lastValues, editing, taskId), addTerm(cat, text), hideTerm(cat, value)}
+ * Returns {manual(target), edit(entry), refresh()}.
  */
 export function initQuickAdd(form, ctx) {
   const cfg = () => ctx.getConfig();
@@ -259,30 +273,27 @@ export function initQuickAdd(form, ctx) {
   const dateEl = $('#f-date');
   const catHost = $('.cat-chips');
   const memo = { study: {}, exercise: {}, career: {} };
-  const strip = $('#qa-timer');
-  let linked = null; // the Deep Work session this form is saving, if any
   let editing = null; // the saved entry being changed, if any
   const sheet = form.closest('dialog');
   const MODES = {
-    timer: ['Save focus time', 'Save time'],
     manual: ['Add missed time', 'Add time'],
     edit: ['Edit time', 'Save changes'],
   };
   function setMode(m) {
     form.dataset.mode = m;
-    minutes.readOnly = m === 'timer';
     if (sheet) sheet.querySelector('h2').textContent = MODES[m][0];
     form.querySelector('[type=submit]').textContent = MODES[m][1];
-    dateEl.closest('details').open = m !== 'timer';
+    dateEl.closest('details').open = true;
+    dateEl.max = ctx.today;
   }
-  // Closing an edit without saving must not leave its values for the next timer save.
+  // Closing an edit without saving must not leave its values for the next save.
   sheet?.addEventListener('close', () => {
     if (form.dataset.mode !== 'edit') return;
     editing = null;
     minutes.value = '';
     notes.value = '';
     clearErrors();
-    setMode('timer');
+    setMode('manual');
   });
   let category = UI_CATS.includes(last.category) ? last.category : 'study';
 
@@ -326,7 +337,7 @@ export function initQuickAdd(form, ctx) {
       notes.value = t.text.slice(0, 280);
     }
     saveMemo();
-    if (!linked && !minutes.value.trim() && t.minutes) { minutes.value = String(t.minutes); syncPresets(); }
+    if (!minutes.value.trim() && t.minutes) { minutes.value = String(t.minutes); syncPresets(); }
   });
   dateEl.addEventListener('change', fillTasks);
 
@@ -355,21 +366,6 @@ export function initQuickAdd(form, ctx) {
   }
   catHost.addEventListener('change', (ev) => {
     if (ev.target.name === 'category') setCategory(ev.target.value);
-  });
-
-  // Deep Work hand-off: the timer fills this form; the entry is saved from here like any other.
-  function showLinked() {
-    strip.hidden = !linked;
-    if (!linked) return;
-    clear(strip.querySelector('.qa-timer-t')).append(
-      el('b', { text: linked.time }), ` from the focus timer · ${linked.label}`);
-  }
-  strip.querySelector('.qa-timer-x')?.addEventListener('click', () => {
-    linked = null;
-    minutes.value = '';
-    syncPresets();
-    showLinked();
-    minutes.focus();
   });
 
   // presets
@@ -442,6 +438,14 @@ export function initQuickAdd(form, ctx) {
     for (const id of ['detail', 'extra']) showError(id, '');
   }
 
+  /** Choose a subject. One taken off the list still shows, so saving never swaps it silently. */
+  function pickDetail(cat, detail) {
+    const d = getDetail();
+    if (!d || !detail) return;
+    if (d.tagName === 'SELECT' && ![...d.options].some((o) => o.value === detail)) d.append(el('option', { value: detail, text: cat === 'career' ? niceName(detail) : detail }));
+    d.value = detail;
+  }
+
   // Study subjects and Career activities are editable here: add your own, or take one off the list.
   function termTools() {
     const noun = category === 'study' ? 'subject' : 'activity';
@@ -509,7 +513,7 @@ export function initQuickAdd(form, ctx) {
       f.intensity = x;
     } else { f.activity = resolveAlias(d, cfg().careerActivities, 'id') || d; f.output = x; }
     f.notes = notes.value;
-    if (linked || editing?.deep) f.deep = true;
+    if (editing?.deep) f.deep = true;
     return { f, durError: dur.ok ? null : dur.error };
   }
 
@@ -543,15 +547,12 @@ export function initQuickAdd(form, ctx) {
     memo[category].detail = entry.subject || entry.type || entry.activity;
     const snapshot = { category, minutes: entry.minutes };
     snapshot.subject = memo.study.detail; snapshot.type = memo.exercise.detail; snapshot.activity = memo.career.detail;
-    const fromTimer = !!linked;
     const was = editing;
     const taskId = !was && tasks.some((t) => t.id === taskSel.value && t.category === entry.category) ? taskSel.value : null;
     taskSel.value = '';
-    linked = null;
     editing = null;
-    showLinked();
-    setMode('timer');
-    ctx.onSubmit(entry, snapshot, fromTimer, was, taskId);
+    setMode('manual');
+    ctx.onSubmit(entry, snapshot, was, taskId);
     minutes.value = '';
     notes.value = '';
     syncPresets();
@@ -567,32 +568,18 @@ export function initQuickAdd(form, ctx) {
   buildCategory();
   syncPresets();
   return {
-    focusMinutes: () => minutes.focus({ preventScroll: true }),
-    /** session = {minutes, time, label, target:{category, detail}} from the Deep Work timer. */
-    fromTimer(session) {
+    /** Add time the timer missed: minutes typed by hand, date can be changed. target = {category, detail} fills in the subject. */
+    manual(target) {
       clearErrors();
       editing = null;
-      setMode('timer');
-      memo[session.target.category].detail = session.target.detail;
-      setCategory(session.target.category);
-      minutes.value = String(session.minutes);
-      dateEl.value = ctx.today;
-      syncPresets();
-      linked = session;
-      showLinked();
-      fillTasks();
-      (getExtra() || notes).focus({ preventScroll: true });
-    },
-    setToday(date) { dateEl.max = date; if (!dateEl.value) dateEl.value = date; },
-    /** Add time the timer missed: minutes typed by hand, date can be changed. */
-    manual(today) {
-      clearErrors();
-      linked = null; editing = null; showLinked();
       minutes.value = ''; notes.value = '';
-      dateEl.max = today; dateEl.value = today;
+      dateEl.value = ctx.today;
+      if (target) setCategory(target.category);
       memo[category].extra = '';
       buildCategory();
+      if (target) pickDetail(target.category, target.detail);
       setMode('manual');
+      taskSel.value = ''; // a task picked in an earlier, cancelled popup must not be ticked
       fillTasks();
       syncPresets();
       minutes.focus({ preventScroll: true });
@@ -600,18 +587,13 @@ export function initQuickAdd(form, ctx) {
     /** Change a saved entry: same id, every field editable. */
     edit(e) {
       clearErrors();
-      linked = null; showLinked();
       editing = e;
       const detail = e.subject || e.type || e.activity || '';
+      setCategory(e.category); // first: it stores what the form holds now
       memo[e.category].detail = detail;
       memo[e.category].extra = e.topic || e.intensity || e.output || '';
-      setCategory(e.category);
-      // A subject taken off the list since then still shows, so saving never swaps it silently.
-      const d = getDetail();
-      if (d && d.tagName === 'SELECT' && detail && d.value !== detail) {
-        d.append(el('option', { value: detail, text: e.category === 'career' ? niceName(detail) : detail }));
-        d.value = detail;
-      }
+      buildCategory();
+      pickDetail(e.category, detail);
       minutes.value = String(e.minutes);
       notes.value = e.notes || '';
       dateEl.value = e.date;
@@ -621,140 +603,11 @@ export function initQuickAdd(form, ctx) {
       minutes.focus({ preventScroll: true });
     },
     /** Rebuild the subject/activity list after the terms changed (here or on another device). */
-    refresh() { saveMemo(); buildCategory(); },
+    refresh() {
+      saveMemo();
+      const { detail } = memo[category];
+      buildCategory();
+      if (form.closest('dialog')?.open) pickDetail(category, detail); // a sync must not change the subject of an open form
+    },
   };
-}
-
-// ---------------------------------------------------------------- custom dropdown
-
-const CHECK = 'M4.5 10.5 8.5 14.5 15.5 6';
-const svgIcon = (d, cls) => {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('viewBox', '0 0 20 20');
-  s.setAttribute('aria-hidden', 'true');
-  if (cls) s.setAttribute('class', cls);
-  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  p.setAttribute('d', d);
-  s.append(p);
-  return s;
-};
-
-/**
- * Replaces a native <select> (kept hidden as the source of truth) with a styled listbox: a popover on wide screens,
- * a bottom sheet on phones. Options come from the select's optgroups; an option's data-label is its short name.
- * Picking an option sets select.value and fires "change". Returns {sync()} to repaint the button after the select changes.
- */
-export function dropdown(select, { labelledBy } = {}) {
-  const uid = select.id;
-  const cat = el('span', { class: 'dd-cat' });
-  const val = el('span', { class: 'dd-val' });
-  const btn = el('button', {
-    type: 'button', class: 'dd-btn', id: `${uid}-btn`, 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
-    'aria-labelledby': `${labelledBy || ''} ${uid}-btn`.trim(),
-  }, el('span', { class: 'dd-text' }, cat, val), svgIcon('M5.5 8 10 12.5 14.5 8', 'dd-chev'));
-  select.hidden = true;
-  select.tabIndex = -1;
-  select.after(btn);
-
-  const sheet = el('div', { class: 'dd-layer', hidden: true });
-  const list = el('div', { class: 'dd-menu', role: 'listbox', id: `${uid}-list`, tabindex: '-1', 'aria-labelledby': labelledBy || '' });
-  sheet.append(el('div', { class: 'dd-scrim', onclick: () => close() }), list);
-  document.body.append(sheet);
-  let opts = [];
-  let active = -1;
-
-  const optLabel = (o) => o.dataset.label || o.textContent;
-  function sync() {
-    const o = select.selectedOptions[0];
-    cat.textContent = o ? o.parentElement.label || '' : '';
-    val.textContent = o ? optLabel(o) : 'Choose';
-  }
-  function build() {
-    clear(list);
-    opts = [];
-    for (const g of select.querySelectorAll('optgroup')) {
-      const gid = `${uid}-g${opts.length}`;
-      const grp = el('div', { class: 'dd-group', role: 'group', 'aria-labelledby': gid }, el('p', { class: 'dd-glabel', id: gid, text: g.label }));
-      for (const o of g.querySelectorAll('option')) {
-        const i = opts.length;
-        const row = el('div', {
-          class: 'dd-opt', role: 'option', id: `${uid}-o${i}`, 'aria-selected': String(o.selected),
-          onclick: () => pick(i), onpointermove: () => setActive(i, false),
-        }, el('span', { text: optLabel(o) }), svgIcon(CHECK, 'dd-check'));
-        opts.push({ o, row });
-        grp.append(row);
-      }
-      list.append(grp);
-    }
-  }
-  function setActive(i, scroll = true) {
-    if (!opts.length) return;
-    active = (i + opts.length) % opts.length;
-    opts.forEach((x, k) => x.row.classList.toggle('active', k === active));
-    list.setAttribute('aria-activedescendant', opts[active].row.id);
-    if (scroll) opts[active].row.scrollIntoView({ block: 'nearest' });
-  }
-  const isSheet = () => window.matchMedia('(max-width: 599px)').matches;
-  function place() {
-    if (isSheet()) { list.style.cssText = ''; return; }
-    const r = btn.getBoundingClientRect();
-    const w = Math.max(r.width, 280);
-    const left = Math.min(r.left, window.innerWidth - w - 12);
-    const below = window.innerHeight - r.bottom - 16;
-    const up = below < 260 && r.top > below;
-    list.style.cssText = `left:${Math.max(12, left)}px;width:${w}px;max-height:${Math.min(360, (up ? r.top : below) - 8)}px;` +
-      (up ? `bottom:${window.innerHeight - r.top + 8}px` : `top:${r.bottom + 8}px`);
-  }
-  function open() {
-    build();
-    sheet.hidden = false;
-    sheet.classList.toggle('sheet', isSheet());
-    place();
-    btn.setAttribute('aria-expanded', 'true');
-    setActive(Math.max(0, opts.findIndex((x) => x.o.selected)));
-    void list.offsetWidth; // commit the closed state so the open transition runs
-    sheet.classList.add('open');
-    list.focus({ preventScroll: true });
-    // Follow the button instead of closing: on Android the address bar sliding in or out fires scroll and resize.
-    window.addEventListener('resize', reflow);
-    document.addEventListener('scroll', onScroll, true);
-  }
-  function reflow() { sheet.classList.toggle('sheet', isSheet()); place(); }
-  function onScroll(ev) { if (!list.contains(ev.target)) place(); }
-  function close(refocus = true) {
-    if (sheet.hidden) return;
-    sheet.classList.remove('open');
-    sheet.hidden = true;
-    btn.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('scroll', onScroll, true);
-    window.removeEventListener('resize', reflow);
-    if (refocus) btn.focus({ preventScroll: true });
-  }
-  function pick(i) {
-    const { o } = opts[i];
-    if (select.value !== o.value) {
-      select.value = o.value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    sync();
-    close();
-  }
-  btn.addEventListener('click', () => (sheet.hidden ? open() : close()));
-  btn.addEventListener('keydown', (ev) => {
-    if (['ArrowDown', 'ArrowUp'].includes(ev.key)) { ev.preventDefault(); open(); }
-  });
-  list.addEventListener('keydown', (ev) => {
-    const k = ev.key;
-    if (k === 'ArrowDown') setActive(active + 1);
-    else if (k === 'ArrowUp') setActive(active - 1);
-    else if (k === 'Home') setActive(0);
-    else if (k === 'End') setActive(opts.length - 1);
-    else if (k === 'Enter' || k === ' ') pick(active);
-    else if (k === 'Escape') close();
-    else if (k === 'Tab') { close(false); return; }
-    else return;
-    ev.preventDefault();
-  });
-  sync();
-  return { sync, close };
 }

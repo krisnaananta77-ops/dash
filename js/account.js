@@ -25,7 +25,7 @@ export function renderAccount(root, m, h) {
   add(el('h2', { id: 'h-account', text: 'Sync' }));
 
   if (!m.configured) {
-    add(el('p', { class: 'muted', text: 'Your time, plans and focus timer are saved on this device. Sync across devices is not set up for this site yet (docs/SYNC_SETUP.md).' }));
+    add(el('p', { class: 'muted', text: 'Your time, plans and timer are saved on this device. Sync across devices is not set up for this site yet (docs/SYNC_SETUP.md).' }));
     return;
   }
 

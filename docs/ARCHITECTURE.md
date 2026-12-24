@@ -46,20 +46,21 @@ flowchart TB
   APP["app.js<br/>bootstrap, state, render()"]
   STORE["store.js<br/>pure data layer<br/>(no DOM, also used by Node)"]
   subgraph Views
-    OV["overview.js<br/>Today: day row, Study/Career cards,<br/>target sheet, Focus timer, plan list"]
+    OV["overview.js<br/>Today: total, one play button per subject,<br/>add/remove subject, target sheet"]
     PL["planner.js<br/>Plan: daily tasks, weekly goals"]
     UI["ui.js<br/>Progress + Input: save sheet, history table,<br/>streaks, toasts, dialogs"]
     TR["terms.js<br/>Input > Study & CV lists"]
-    BD["dump.js<br/>Today: brain dump bar (max 5)"]
+    CA["calendar.js<br/>Progress: study-hours calendar"]
+    BD["dump.js<br/>Plan: brain dump bar (max 5)"]
     AC["account.js<br/>Sync card"]
-    CH["charts.js<br/>week chart, heatmap (Chart.js)"]
+    CH["charts.js<br/>week chart (Chart.js)"]
     EX["export.js<br/>CSV / XLSX (SheetJS)"]
   end
   CLOUD["cloud.js<br/>Supabase auth, outbox, sync loop"]
   LS[("localStorage")]
 
   APP --> STORE
-  APP --> OV & PL & UI & TR & BD & AC & CH & EX
+  APP --> OV & CA & PL & UI & TR & BD & AC & CH & EX
   APP --> CLOUD
   OV & PL & UI & TR & BD --> LS
   CLOUD --> LS
@@ -69,10 +70,11 @@ flowchart TB
 |---|---|---|
 | `store.js` | Dates in Asia/Jakarta, parsing, validation, totals, streaks, week reports, personal terms and targets | No state; pure functions |
 | `app.js` | Loads config, merges personal terms, wires every module, calls `render()` after each change | `state` (config, committed, pending) |
-| `overview.js` | Today view and the Focus timer; the pencil on Study/Career opens the daily target sheet | `dp.deep.v1` (timer) |
+| `overview.js` | Today: the timer list. Play starts a subject (and stops the one that runs), stop saves the time. ⋮ adds missed time or takes a subject off the list; the pencil opens the daily target sheet | `dp.deep.v1` (timer) |
+| `calendar.js` | Progress: month calendar with Day / Week / Month totals and time by subject | chosen day and mode, in memory |
 | `planner.js` | Plan view | `dp.plan.v1` |
 | `terms.js` | Add/remove Study subjects and Career/CV activities | writes through `app.js` |
-| `dump.js` | Brain dump bar on Today: up to 5 small non-urgent things; tick to clear, or move one to today's plan as Study/Career; Undo | `dp.dump.v1` |
+| `dump.js` | Brain dump bar on Plan: up to 5 small non-urgent things; tick to clear, or move one to today's plan as Study/Career; Undo | `dp.dump.v1` |
 | `ui.js` | Shared widgets (`el`, toasts, dialogs), the save sheet and history | `dp.last.v1` |
 | `cloud.js` | Sign-in, outbox, pull/push to Supabase | `dp.auth.v1`, `dp.cloud.v1.<uid>`, `dp.outbox.v1.<uid>` |
 | `sw.js` | Offline shell. Own files network-first (4 s), cdnjs cache-first; a tap on the focus notification opens Dash | cache `dp-vNN` |
@@ -86,11 +88,11 @@ flowchart TB
 | Time entries (minutes logged) | `dp.pending.v1` (signed out) or the cloud cache | `entries` (one row per entry, soft delete) | Save sheet, history edits |
 | Plan (tasks, weekly goals) | `dp.plan.v1` | `user_state.planner` | Plan view |
 | Personal lists + **daily targets** | `dp.terms.v1` | inside `user_state.planner.terms` | Input > Study & CV, the pencil on Study/Career cards |
-| Brain dump (max 5 items) | `dp.dump.v1` | inside `user_state.planner.dump` | Brain dump bar on Today |
-| Focus timer `{date, secs, since, target}` | `dp.deep.v1` | `user_state.deep` | Focus timer card, desktop circle |
+| Brain dump (max 5 items) | `dp.dump.v1` | inside `user_state.planner.dump` | Brain dump bar on Plan |
+| Timer `{date, secs, since, target, carry, ended, at, done}` | `dp.deep.v1` | `user_state.deep` | Today, desktop circle |
 | Shared defaults (targets, subjects, aliases) | fetched `data/config.json` | none | edit the repo file |
 
-How the daily target is chosen: `data/config.json` gives the default (Study 120, Career 60, Exercise 45). If the person set their own Study or Career target, `mergeTerms()` puts it on top. Every total, percentage, chart line and heatmap level then reads `state.config.targets`, so one change updates the whole dashboard.
+How the daily target is chosen: `data/config.json` gives the default (Study 120, Career 60, Exercise 45). If the person set their own Study or Career target, `mergeTerms()` puts it on top. Every total, percentage, and chart line then reads `state.config.targets`, so one change updates the whole dashboard.
 
 ## 4. How sync works
 
@@ -110,7 +112,9 @@ sequenceDiagram
 ```
 
 - **Entries** merge row by row. Two devices can add entries at the same time with no loss.
-- **user_state** (plan, terms, targets, brain dump, timer) is one row per person. **The last writer wins** for the whole row.
+- **user_state** is one row per person with two columns, sent separately. `planner` (plan, terms, targets, brain dump): **the last writer wins**. `deep` (timer): merged by `mergeTimer()`. The newest action wins. A running session the other device did not know about goes on, or is closed and saved when a newer one has started; `done` lists the last 20 closed starts, so a closed one never comes back.
+- A timer session gets its entry id from its start second and subject (`sessionId()`), so two devices that stop the same session save it once.
+- Nothing is written on a tick or at midnight. A session is cut into days when it stops, and counts for 12 hours at most.
 - Sync runs on load, every 20 s while the tab is visible, and in full when the app comes back to the front.
 - Signed out: entries stay in `dp.pending.v1`. On first sign-in they are uploaded to the account.
 
@@ -121,7 +125,7 @@ sequenceDiagram
 - First run registers the `dashfocus:` link under `HKCU\Software\Classes\dashfocus`. Dash no longer links to it (v46); open it from the Start menu.
 - It signs in with the same Supabase account (email link) and reads/writes only `user_state.deep`, every 10 s.
 - Its data and `errors.log` live in `%APPDATA%\DashFocus`.
-- It shows time only. Saving the time stays in Dash.
+- It starts and stops the subject last used in Dash. A stop adds `[start, seconds]` to `parts`; Dash turns each one into an entry on its next sync. A click made offline is kept in `timer.json` and sent later. After an update of the file, quit and open the circle once.
 
 ## 6. Logging from Claude Code
 
@@ -136,7 +140,7 @@ sequenceDiagram
 - Spacing: 4 px grid. Sections 24 px apart on phones, 32 px from 900 px.
 - Radius: `--r-xs` 8, `--r-sm` 12, `--r-md` 16, `--r-lg` 20 px, `--r-pill` only for toggles and the dock.
 - Motion: one curve `--ease-out`; `--t-fast` .15s, `--t-med` .25s, `--t-slow` .3s. All motion stops under `prefers-reduced-motion`.
-- Colour: dark only. Neutral surfaces (`--card-0`/`--card-1`, `--tile`), off-white ink `--ink-1/2/3`. One accent, glacier blue `--accent` (timer, sync state, heatmap). Categories: Study blue `--study`, Career lamp amber `--career`, used only as a dot, a bar or a chart series.
+- Colour: dark only. Neutral surfaces (`--card-0`/`--card-1`, `--tile`), off-white ink `--ink-1/2/3`. One accent, glacier blue `--accent` (timer, sync state, calendar). Categories: Study blue `--study`, Career lamp amber `--career`, used only as a dot, a bar or a chart series.
 - Tap targets are at least 44 px.
 
 ## 8. Shipping a change

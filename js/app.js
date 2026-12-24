@@ -1,20 +1,21 @@
 // Bootstrap and state. Every panel renders from combine(committed, pending).
 import {
-  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, dayTotals, weekReport, weeklyReview, streaks,
-  heatCells, progressSummary, timeByItem, sortForTable, addDays, validateConfig, validateData, validateEntry, fileStamp,
+  DEFAULT_CONFIG, jakartaNow, parseNowOverride, combine, weekReport, weeklyReview, streaks,
+  progressSummary, sortForTable, toSecs, fromSecs, addDays, validateConfig, validateData, validateEntry, fileStamp,
   mergeTerms, addTerm, hideTerm, setTarget, configAccepting, normalizeTerms, normalizeDump,
 } from './store.js';
 import {
-  renderStreaks, renderSummary, renderReview, renderByItem, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, vsLastWeek, trackedOnly, confirmSheet, UI_CATS,
+  renderStreaks, renderSummary, renderReview, renderPendingBar, renderTable, initQuickAdd, toast, banner, prettyDate, fmtHM, trackedOnly, confirmSheet, UI_CATS,
 } from './ui.js';
 import { createCloud } from './cloud.js';
 import { renderAccount } from './account.js';
-import { renderWeekChart, renderHeatmap } from './charts.js';
+import { renderWeekChart } from './charts.js';
+import { initCalendar } from './calendar.js';
 import { downloadPending, downloadCsv, downloadXlsx, hasXlsx } from './export.js';
 import { initPlanner } from './planner.js';
 import { initTerms } from './terms.js';
 import { initDump } from './dump.js';
-import { renderDayline, renderCatCards, renderTimeline, initDeepWork, initTargetEdit, fmtHMS } from './overview.js';
+import { initTimer, openTarget } from './overview.js';
 
 const PAGE = 50;
 const params = new URLSearchParams(location.search);
@@ -36,11 +37,12 @@ export const TERMS_KEY = testMode ? 'dp.terms.test.v1' : 'dp.terms.v1';
 export const DUMP_KEY = testMode ? 'dp.dump.test.v1' : 'dp.dump.v1';
 
 const $ = (id) => document.getElementById(id);
-const clock = () => nowOverride || jakartaNow();
+// ?now= sets where the clock starts; it still runs, so the timer works in test mode too.
+const bootSecs = toSecs(jakartaNow());
+const clock = () => (nowOverride ? fromSecs(toSecs(nowOverride) + toSecs(jakartaNow()) - bootSecs) : jakartaNow());
 
 export const state = {
   config: DEFAULT_CONFIG, committed: [], pending: [],
-  day: null,
   filters: { category: '', from: '', to: '', q: '' }, sort: { key: 'date', dir: 'desc' }, shown: PAGE,
 };
 
@@ -49,7 +51,8 @@ const chartCanvas = document.getElementById('week-chart');
 let chartsReady = false;
 let quickAdd = null;
 let planner = null;
-let deepWork = null;
+let timer = null;
+let calendar = null;
 let termsPanel = null;
 let dumpBar = null;
 let cloud = null;
@@ -66,13 +69,13 @@ const store = {
 };
 const signedIn = () => !!cloud && cloud.signedIn();
 
-// Planner and Deep Work save through this: a real change marks the account state for upload.
+// Planner and timer save through this: a real change marks that part of the account state for upload.
 const syncedStore = {
   get: store.get,
   set(k, v) {
     const changed = store.get(k) !== v;
     const ok = store.set(k, v);
-    if (changed && signedIn()) cloud.markStateDirty();
+    if (changed && signedIn()) cloud.markStateDirty(k === DEEP_KEY ? 'deep' : 'planner');
     return ok;
   },
 };
@@ -99,7 +102,9 @@ export function loadPending() {
 
 export function savePending(entries) {
   state.pending = entries;
-  if (!store.set(PENDING_KEY, JSON.stringify({ version: 1, entries }))) toast('Could not save pending entries in this browser.', 'error');
+  const ok = store.set(PENDING_KEY, JSON.stringify({ version: 1, entries }));
+  if (!ok) toast('Could not save pending entries in this browser.', 'error');
+  return ok;
 }
 // View Transitions animate the new row and the total; plain render when unsupported or when motion is reduced.
 export function renderAnimated() {
@@ -112,13 +117,22 @@ function refreshSources() {
   if (signedIn()) { state.committed = cloud.entries(); return; }
   if (!testMode) state.committed = [];
 }
+// Signed out, each change starts from what is stored now: another tab may have saved since this one loaded.
 export function addPending(entry) {
-  if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending([...state.pending, entry]);
+  if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending([...loadPending(), entry]);
   renderAnimated();
 }
 export function updateEntry(entry) {
-  if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending(state.pending.map((e) => (e.id === entry.id ? entry : e)));
+  if (signedIn()) { cloud.put(entry); refreshSources(); } else savePending(loadPending().map((e) => (e.id === entry.id ? entry : e)));
   renderAnimated();
+}
+/** Timer sessions: an id that is already there is left alone. Returns the new ones, or null when they could not be stored. No animation: the next tap must not wait. */
+function saveSessions(list) {
+  if (!signedIn()) state.pending = loadPending();
+  const have = new Set(combine(state.committed, state.pending).map((e) => e.id));
+  const fresh = list.filter((e) => !have.has(e.id));
+  if (signedIn()) { for (const e of fresh) cloud.put(e, { once: true }); refreshSources(); return fresh; }
+  return !fresh.length || savePending([...state.pending, ...fresh]) ? fresh : null;
 }
 // Remove with Undo: the entry hides at once and is really removed when the Undo toast ends.
 // Leaving the app (or exporting) finishes any waiting removal straight away.
@@ -145,7 +159,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 window.addEventListener('pagehide', flushRemovals);
 
 export function removePending(id) {
-  if (signedIn()) { cloud.remove(id); refreshSources(); } else savePending(state.pending.filter((e) => e.id !== id));
+  if (signedIn()) { cloud.remove(id); refreshSources(); } else savePending(loadPending().filter((e) => e.id !== id));
   renderAnimated();
 }
 
@@ -165,7 +179,6 @@ function applyTerms() {
 function termsChanged() {
   applyTerms();
   quickAdd?.refresh();
-  deepWork?.refreshTargets();
   termsPanel?.render();
   render();
 }
@@ -251,14 +264,6 @@ function setSort(key) {
 
 const tableEls = () => $('log-table');
 
-/** The day's goals: the tasks planned in Plan > Daily (the weekly-plan template no longer adds items). */
-function dayGoals(day) {
-  const items = [];
-  for (const t of planner ? planner.tasksFor(day).filter((x) => x.category !== 'exercise') : []) {
-    items.push({ category: t.category, text: t.minutes ? `${t.text} · ${fmtHM(t.minutes)}` : t.text, state: t.done ? 'done' : 'todo', note: t.done ? 'Done' : 'Planned' });
-  }
-  return items;
-}
 const CAT_LABEL_SHORT = { study: 'Study', exercise: 'Exercise', career: 'Career' };
 const dataEls = () => ({ badge: $('pending-badge'), count: $('data-pending'), pendingBtn: $('btn-pending'), csvBtn: $('btn-csv'), xlsxBtn: $('btn-xlsx') });
 
@@ -267,8 +272,10 @@ export function render() {
   const today = now.date;
   const { config } = state;
   const all = combine(state.committed, state.pending).filter((e) => !removing.has(e.id));
-  // Totals, charts and streaks count only what the dashboard tracks (Study, Career). Old Exercise entries stay in History and exports.
-  const tracked = trackedOnly(all);
+  // Totals, charts and streaks count only what the dashboard tracks (Study, Career), with the running session as it would be saved now.
+  // Old Exercise entries stay in History and exports.
+  const saved = new Set(all.map((e) => e.id));
+  const tracked = trackedOnly([...all, ...(timer ? timer.preview().filter((e) => !saved.has(e.id)) : [])]);
   const committedIds = new Set(state.committed.map((e) => e.id));
   const localIds = new Set(state.pending.filter((e) => !committedIds.has(e.id)).map((e) => e.id));
   const cloudOn = signedIn();
@@ -277,35 +284,24 @@ export function render() {
   const empty = all.length === 0;
   document.body.classList.toggle('is-empty', empty);
 
-  if (!state.day || state.day > today) state.day = today;
-  const day = state.day;
   document.body.dataset.date = prettyDate(today) + ' ' + today.slice(0, 4);
-  const totals = dayTotals(tracked, day);
-  const goals = dayGoals(day);
-  const done = goals.filter((g) => g.state === 'done').length;
   const week = weekReport(tracked, today, today, config);
   const streak = streaks(tracked, today);
-  renderDayline({ num: $('day-num'), mon: $('day-mon'), status: $('day-status'), next: $('day-next') },
-    { day, today, done, total: goals.length, minutes: totals.total, week: week.totals.total, streak: streak.study.current });
-  const deep = {};
-  for (const e of all) if (e.deep && e.date === day) deep[e.category] = (deep[e.category] || 0) + e.minutes;
-  renderCatCards(document.querySelectorAll('.stat-foot'), { totals, targets: config.targets, deep, empty });
-  renderTimeline($('timeline'), $('tl-count'), goals, day === today);
+  if (timer) timer.render(all);
+  const tasks = planner ? planner.tasksFor(today).filter((x) => x.category !== 'exercise') : [];
+  $('tm-sub').textContent = [
+    `${fmtHM(week.totals.total)} this week`,
+    streak.study.current > 1 && `${streak.study.current} days Study streak`,
+    tasks.length && `${tasks.filter((x) => x.done).length}/${tasks.length} tasks done`,
+  ].filter(Boolean).join(' \u00b7 ');
+  if (calendar) calendar.render(tracked, today, saved);
   renderStreaks($('streaks'), streak);
-  const sum = progressSummary(tracked, today);
-  renderSummary($('summary'), sum);
+  renderSummary($('summary'), progressSummary(tracked, today));
   renderReview($('review'), $('rv-range'), weeklyReview(tracked, today, { cats: UI_CATS }));
-  renderByItem($('by-item'), timeByItem(tracked, sum.monthFrom, today), 'No time this month yet.');
-  const trend = $('week-trend');
-  const c = week.compare;
-  trend.hidden = empty || c.lastMinutes === 0;
-  trend.textContent = vsLastWeek(c.delta, c.lastMinutes);
-  trend.classList.toggle('down', c.delta < 0);
   if (document.body.dataset.active === 'overview') {
     $('view-title').textContent = prettyDate(today);
   }
   const targetSum = config.targets.study + config.targets.career;
-  renderHeatmap($('heatmap'), heatCells(tracked, today, 12, config), targetSum);
   if (chartsReady) renderWeekChart(chartCanvas, week, targetSum);
   $('week-total').textContent = `Total ${fmtHM(week.totals.total)}`;
 
@@ -313,7 +309,7 @@ export function render() {
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
   renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit }, removeWithUndo,
-    all.length === 0 ? 'Nothing here yet. Save time from the Focus timer, or use Add missed time.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
+    all.length === 0 ? 'Nothing here yet. Tap play on Today, or use Add missed time.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
   sel.selectedIndex = opt;
@@ -375,13 +371,16 @@ function renderAccountCard() {
     resetEmail() { acct.sentTo = ''; acct.message = ''; render(); },
     syncNow: () => cloud.sync({ full: true }),
     async signOut() {
-      const w = cloud.status().waiting;
+      if (cloud.unsaved()) await cloud.sync();
+      const w = cloud.unsaved();
       if (w && !(await confirmSheet({
         title: 'Sign out?',
         text: `${w} ${w === 1 ? 'change has' : 'changes have'} not reached your account yet. Signing out deletes ${w === 1 ? 'it' : 'them'} from this device.`,
         ok: 'Sign out anyway', danger: true,
       }))) return;
       await cloud.signOut();
+      store.del(DEEP_KEY); // the timer stays in the account; the next person here starts clean
+      timer.reload();
       refreshSources();
       render();
       toast('Signed out. Your data stays in your account.');
@@ -401,9 +400,11 @@ function renderAccountCard() {
 /** After any sign-in: entries made on this device before move into the account, then sync starts. */
 function afterSignIn() {
   if (state.pending.length) {
-    cloud.adopt(state.pending);
-    toast(`${state.pending.length} saved times from this device moved into your account.`);
-    savePending([]);
+    const n = state.pending.length;
+    if (cloud.adopt(state.pending)) {
+      savePending([]);
+      toast(`${n} saved times from this device moved into your account.`);
+    }
   }
   refreshSources();
   cloud.start();
@@ -463,15 +464,13 @@ function startCharts() {
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 }
 
-// ---------------------------------------------------------------- tabs, focus-timer shortcut and the save popup
-
-// ---------------------------------------------------------------- top tabs (Overview, Planner, Projects, Goals)
+// ---------------------------------------------------------------- top tabs and the save popup
 
 const VIEW_KEY = 'dp.view.v1';
 const VIEW_TITLES = { overview: 'Today', planner: 'Plan', log: 'Input', goals: 'Progress' };
 const LOG_HASHES = ['#data', '#account', '#terms'];
 
-// Input page switch: History | Study & CV (the lists behind the Focus timer).
+// Input page switch: History | Study & CV (the lists behind the rows on Today).
 const INPUT_KEY = 'dp.inputtab.v1';
 function showInputPanel(name) {
   if (name !== 'terms') name = 'history';
@@ -497,7 +496,7 @@ function showView(name) {
   $('view-title').textContent = VIEW_TITLES[name];
   document.body.dataset.active = name;
   store.set(VIEW_KEY, name);
-  if (name === 'overview' && planner) render();
+  if (planner) render();
 }
 
 function setupTabs() {
@@ -515,12 +514,9 @@ function setupTabs() {
   });
   document.querySelectorAll('.js-goto').forEach((b) => b.addEventListener('click', () => {
     showView(b.dataset.goto);
-    if (b.dataset.goto === 'planner') planner?.openDay(state.day || clock().date);
+    if (b.dataset.goto === 'planner') planner?.openDay(clock().date);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }));
-  document.querySelectorAll('.js-timer').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); goTimer(); }));
-  $('day-prev').addEventListener('click', () => { state.day = addDays(state.day || clock().date, -1); render(); });
-  $('day-next').addEventListener('click', () => { state.day = addDays(state.day || clock().date, 1); render(); });
   showView(LOG_HASHES.includes(location.hash) ? 'log' : ['#today', '#deep-work'].includes(location.hash) ? 'overview' : store.get(VIEW_KEY) || 'overview');
   // The browser tried to scroll to the hash while its tab was still hidden: do it now.
   if (LOG_HASHES.includes(location.hash)) requestAnimationFrame(() => scrollUnderHeader($(location.hash.slice(1))));
@@ -536,24 +532,32 @@ function scrollUnderHeader(node) {
   window.scrollTo({ top: Math.max(0, y - header - 12), behavior: 'instant' });
 }
 
-function goTimer() {
-  showView('overview');
-  scrollUnderHeader($('deep-work'));
-}
-
 function openEdit(entry) {
   const sheet = $('save-sheet');
   if (!sheet.open) sheet.showModal();
   quickAdd.edit(entry);
 }
 
-/** The save popup: filled in by the focus timer, or opened from History to add missed time or edit an entry. */
+function addMissed(target) {
+  const sheet = $('save-sheet');
+  if (!sheet.open) sheet.showModal();
+  quickAdd.manual(target);
+}
+
+/** From the calendar: History, filtered to one day, where every entry can be edited or removed. */
+function editDay(date) {
+  $('flt-clear').click();
+  for (const [id, key] of [['flt-from', 'from'], ['flt-to', 'to']]) { $(id).value = date; state.filters[key] = date; }
+  showInputPanel('history');
+  showView('log');
+  $('flt-clear').focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+/** The save popup: add missed time, or edit an entry. */
 function setupSaveSheet() {
   const sheet = $('save-sheet');
-  $('btn-add-missed').addEventListener('click', () => {
-    if (!sheet.open) sheet.showModal();
-    quickAdd.manual(clock().date);
-  });
+  $('btn-add-missed').addEventListener('click', () => addMissed());
   $('sheet-cancel').addEventListener('click', () => sheet.close());
   // Tap on the dimmed backdrop (outside the panel) closes it, like a phone sheet.
   sheet.addEventListener('click', (ev) => { if (ev.target === sheet) sheet.close(); });
@@ -626,21 +630,19 @@ export async function init() {
         const p = JSON.parse(store.get(PLAN_KEY) || 'null') || { version: 1, days: {}, weeks: {} };
         return { planner: { ...p, terms: loadTerms(), dump: loadDump() }, deep: JSON.parse(store.get(DEEP_KEY) || 'null') };
       },
-      setState({ planner: p, deep: d }) {
-        if (p) {
-          const { terms, dump, ...plan } = p;
-          store.set(PLAN_KEY, JSON.stringify(plan));
-          if (terms) store.set(TERMS_KEY, JSON.stringify(normalizeTerms(terms)));
-          if (dump) store.set(DUMP_KEY, JSON.stringify(normalizeDump(dump)));
-        }
-        if (d) store.set(DEEP_KEY, JSON.stringify(d));
+      setPlanner({ terms, dump, ...plan }) {
+        store.set(PLAN_KEY, JSON.stringify(plan));
+        if (terms) store.set(TERMS_KEY, JSON.stringify(normalizeTerms(terms)));
+        if (dump) store.set(DUMP_KEY, JSON.stringify(normalizeDump(dump)));
         applyTerms();
         quickAdd?.refresh();
         termsPanel?.render();
         dumpBar?.reload();
         planner?.reload();
-        deepWork?.reload();
       },
+      mergeDeep: (deep) => (timer ? timer.merge(deep, store.set) : false),
+      now: () => toSecs(clock()),
+      onStoreFail: () => toast('This browser is out of storage. Keep Dash open until it says Synced.', 'error'),
       onChange() { refreshSources(); if (planner) render(); },
     });
     const back = cloud.configured ? await cloud.consumeRedirect() : { done: false };
@@ -649,24 +651,23 @@ export async function init() {
     refreshSources();
   }
   quickAdd = initQuickAdd($('add-form'), {
-    getConfig: () => state.config, today: clock().date, last: loadLast(), getNow: clock,
+    getConfig: () => state.config, get today() { return clock().date; }, last: loadLast(), getNow: clock,
     // Open Study/Career tasks from Plan > Daily, so saved time can be linked to one (and tick it).
     getTasks: (d) => (planner ? planner.tasksFor(d).filter((t) => !t.done && t.category !== 'exercise') : []),
     addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
     hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
-    onSubmit(entry, last, fromTimer, editing, taskId) {
+    onSubmit(entry, last, editing, taskId) {
       $('save-sheet').close();
       if (editing) { updateEntry(entry); toast(`Updated: ${fmtHM(entry.minutes)} on ${entry.date}.`); return; }
       store.set(LAST_KEY, JSON.stringify(last));
       addPending(entry);
       if (taskId) planner?.markDone(entry.date, taskId);
-      if (fromTimer) deepWork?.done();
       const what = (entry.subject || entry.activity || '').replace(/-/g, ' ');
-      toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}${fromTimer ? ' (focus timer). Timer reset.' : '.'}`);
+      toast(`Saved ${fmtHM(entry.minutes)} of ${CAT_LABEL_SHORT[entry.category]} · ${what}.`);
     },
   });
-  // Study / Career daily targets: set from the pencil on each card, saved with this person's terms (synced).
-  initTargetEdit(document.querySelectorAll('.g-study, .g-career'), {
+  // Study / Career daily targets: set from each group's heading on Today, saved with this person's terms (synced).
+  const targets = {
     getTarget: (c) => state.config.targets[c],
     getDefault: (c) => baseConfig.targets[c],
     isCustom: (c) => loadTerms().targets?.[c] !== undefined,
@@ -675,10 +676,10 @@ export async function init() {
       if (!r.error) toast(minutes === null ? `${CAT_LABEL_SHORT[c]} target is back to ${fmtHM(baseConfig.targets[c])}.` : `${CAT_LABEL_SHORT[c]} target: ${fmtHM(minutes)} a day.`);
       return r;
     },
-  });
+  };
   dumpBar = initDump($('brain-dump'), {
     key: DUMP_KEY, store: syncedStore,
-    // A brain dump item becomes a task in today's plan (Plan > Daily), so it shows in "Today's plan".
+    // A brain dump item becomes a task in today's plan (Plan > Daily), where it can be ticked.
     moveToToday({ text, category }) {
       if (!planner) return null;
       const day = clock().date;
@@ -691,15 +692,17 @@ export async function init() {
     getEntries: () => combine(state.committed, state.pending), onError: (m) => toast(m, 'error'),
     onChange: () => render(),
   });
-  deepWork = initDeepWork($('deep-work'), {
-    key: DEEP_KEY, store: syncedStore, getConfig: () => state.config,
-    // "Save time" opens the save popup with the session filled in; the user adds a topic or note and saves it there.
-    onSave({ secs, minutes, target }) {
-      const sheet = $('save-sheet');
-      if (!sheet.open) sheet.showModal();
-      quickAdd.fromTimer({ minutes: Math.min(minutes, 1440), time: fmtHMS(secs), label: deepWork.label(target), target });
-    },
+  timer = initTimer($('deep-work'), {
+    key: DEEP_KEY, store: syncedStore, getNow: clock, getConfig: () => state.config,
+    saveEntries: saveSessions,
+    editEntry(id) { const e = combine(state.committed, state.pending).find((x) => x.id === id); if (e) openEdit(e); },
+    addMissed, openTarget: (c) => openTarget(targets, c),
+    addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
+    hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
+    fresh: () => (signedIn() ? cloud.fresh() : Promise.resolve()),
+    onChange: () => render(),
   });
+  calendar = initCalendar($('hours'), { onEditDay: editDay });
   termsPanel = initTerms($('terms-body'), {
     getConfig: () => state.config,
     add: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
@@ -711,6 +714,17 @@ export async function init() {
   // Stagger index per view (capped), so a tab's first card never waits behind the other tabs' cards.
   document.querySelectorAll('.view').forEach((v) => v.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 5)))));
   setupSaveSheet();
+  // Another tab of Dash changed something: pick it up.
+  window.addEventListener('storage', (ev) => {
+    // Signed in or out in another tab (a token refresh keeps the value): start again on the same footing.
+    if (!testMode && ev.key === 'dp.auth.v1' && !!ev.newValue !== signedIn()) { location.reload(); return; }
+    if (ev.key !== DEEP_KEY && ev.key !== PENDING_KEY && !ev.key?.startsWith('dp.outbox.')) return;
+    if (signedIn()) { cloud.reload(); refreshSources(); } else state.pending = loadPending();
+    timer.reload();
+    render();
+  });
+  // Back from the background, perhaps on a new day.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   if (signedIn()) afterSignIn();
   if (document.readyState === 'complete') startCharts();
   else window.addEventListener('load', startCharts, { once: true });

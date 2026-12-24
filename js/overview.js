@@ -1,303 +1,313 @@
-// Overview pieces: the day row, the category cards, the deep work timer and the daily plan list.
-import { CATEGORIES, WEEKDAY_NAMES, weekdayIndex, dayNumber, jakartaNow, shownTerms } from './store.js';
-import { el, clear, CAT_LABEL, fmtHM, dropdown } from './ui.js';
+// Today: the timer list. One big total, then a play button per Study subject and Career activity.
+import {
+  toSecs, readTimer, startTimer, stopTimer, mergeTimer, timerRows, timerKey, timerTarget, shownTerms,
+} from './store.js';
+import { el, clear, CAT_LABEL, UI_CATS, fmtHM, prettyDate, itemName, toast, svgIcon, setText } from './ui.js';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const two = (n) => String(n).padStart(2, '0');
+/** Running clocks read 1:05:09. */
+export const fmtClock = (secs) => `${Math.floor(secs / 3600)}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}`;
 
-// ---------------------------------------------------------------- day row + hero status
-
-/** One status line: time on the day, plan tasks done, and (for today) the week total and the Study streak. */
-export function renderDayline(els, { day, today, done, total, minutes, week, streak }) {
-  els.num.textContent = String(+day.slice(8, 10));
-  els.mon.textContent = MONTHS[+day.slice(5, 7) - 1];
-  const isToday = day === today;
-  const parts = [[fmtHM(minutes), isToday ? ' today' : ` on ${WEEKDAY_NAMES[weekdayIndex(day)]}`]];
-  if (total) parts.push([`${done}/${total}`, ' tasks done']);
-  if (isToday && week) parts.push([fmtHM(week), ' this week']);
-  if (isToday && streak > 1) parts.push([`${streak} days`, ' Study streak']);
-  clear(els.status).append(...parts.flatMap(([b, t], i) => [i ? el('span', { class: 'sep', 'aria-hidden': 'true', text: ' · ' }) : '', el('span', { class: 'part' }, el('b', { text: b }), t)]));
-  els.next.disabled = day >= today;
-}
-
-// ---------------------------------------------------------------- category cards
-
-const prevPct = {};
-
-/** deep = minutes of today's deep work per category. With no entries at all the card shows the target, not a big 0. */
-export function renderCatCards(hosts, { totals, targets, deep = {}, empty }) {
-  for (const host of hosts) {
-    const c = host.dataset.cat;
-    const got = totals[c] || 0;
-    const target = targets[c] || 1;
-    const pct = Math.round((100 * got) / target);
-    let num = host.querySelector('.stat-num');
-    if (!num) {
-      host.append(
-        el('p', { class: 'stat-sub' }),
-        el('p', { class: 'stat-num' }),
-        el('span', { class: 'stat-bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} progress`, 'aria-valuemin': '0' },
-          el('span', { class: 'fill', style: `--w:${prevPct[c] ?? 0}%` })));
-      num = host.querySelector('.stat-num');
-      void host.offsetWidth; // start the bar at its old width so the change animates
-    }
-    const sub = host.querySelector('.stat-sub');
-    if (empty) {
-      clear(num).append(String(target), el('span', { class: 'unit', text: ' min' }));
-      sub.textContent = 'Daily target';
-    } else {
-      clear(num).append(String(got), el('span', { class: 'unit', text: ' min' }));
-      const base = pct >= 100 ? `Target ${target} min ✓` : `${pct}% of ${target} min`;
-      sub.textContent = deep[c] ? `${base} · ${fmtHM(deep[c])} focus` : base;
-    }
-    const bar = host.querySelector('.stat-bar');
-    bar.setAttribute('aria-valuemax', String(target));
-    bar.setAttribute('aria-valuenow', String(Math.min(got, target)));
-    bar.setAttribute('aria-valuetext', `${got} of ${target} minutes`);
-    const w = Math.min(100, pct);
-    bar.firstChild.style.setProperty('--w', `${w}%`);
-    prevPct[c] = w;
-  }
-}
-
-// ---------------------------------------------------------------- daily plan list
-
-const ICON = {
-  study: 'M4 5.5C6.5 4.5 9 4.6 10 6c1-1.4 3.5-1.5 6-.5v10c-2.5-1-5-.9-6 .5-1-1.4-3.5-1.5-6-.5zM10 6v10',
-  exercise: 'M3 10h2m10 0h2M5 7v6m10-6v6M7 8.5v3m6-3v3M7 10h6',
-  career: 'M3.5 7.5h13v8h-13zM7.5 7.5V5.5h5v2M3.5 11h13',
-};
-
-/** items = [{category, text, state:'done'|'part'|'todo', note}] */
-export function renderTimeline(root, countEl, items, isToday) {
-  clear(root);
-  countEl.textContent = `${items.length} ${items.length === 1 ? 'task' : 'tasks'}`;
-  if (!items.length) { root.append(el('li', { class: 'empty', text: 'Nothing planned. Add a task in Plan.' })); return; }
-  for (const it of items) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 20 20');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', ICON[it.category]);
-    svg.append(path);
-    root.append(el('li', { class: `tl-item c-${it.category} s-${it.state}` },
-      el('span', { class: 'tl-ico' }, svg),
-      el('span', { class: 'tl-text', text: it.text }),
-      el('span', { class: 'tl-chip' }, el('i', { class: 'dot', 'aria-hidden': 'true' }), it.note)));
-  }
-}
-
-// ---------------------------------------------------------------- deep work timer
-
-/** Seconds since an arbitrary epoch, from the Jakarta wall clock (store.js is the only clock reader). */
-function nowSecs() {
-  const n = jakartaNow();
-  const [h, m, s] = n.time.split(':').map(Number);
-  return { date: n.date, secs: dayNumber(n.date) * 86400 + h * 3600 + m * 60 + s };
-}
-
-/** Hours, minutes and seconds as nodes: 1h 05m 09s, units set smaller than the digits. */
-const pad = (n) => String(n).padStart(2, '0');
-function hmsParts(secs) {
-  const s = Math.max(0, Math.floor(secs));
-  return [[String(Math.floor(s / 3600)), 'h'], [pad(Math.floor(s / 60) % 60), 'm'], [pad(s % 60), 's']];
-}
-export const fmtHMS = (secs) => hmsParts(secs).map(([n, u]) => n + u).join(' ');
-
-/** "case-competition" -> "Case competition", "cv" -> "CV"; subject names are already proper case. */
-const shortLabel = (d) => (d === 'cv' ? 'CV' : d.charAt(0).toUpperCase() + d.slice(1).replace(/-/g, ' '));
-const fmtTarget = (t) => (t.category === 'study' ? `Study \u00b7 ${t.detail}` : `Career \u00b7 ${t.detail.replace(/-/g, ' ')}`);
+const PLAY = 'M8.5 5.6c0-1.1 1.2-1.8 2.2-1.2l8.6 5.6c.9.6.9 1.9 0 2.5l-8.6 5.6c-1 .6-2.2-.1-2.2-1.2z';
+const STOP = 'M8.5 7h7A1.5 1.5 0 0 1 17 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 15.5v-7A1.5 1.5 0 0 1 8.5 7z';
+const DOTS = 'M12 5.5v.01M12 12v.01M12 18.5v.01';
+const PEN = 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z';
+const NOUN = { study: 'subject', career: 'activity' };
 
 /**
- * ctx = {key, store:{get,set}, getConfig(), onSave({secs, minutes, target})}. Tracks focus time for the current Jakarta day.
- * The session counts toward Study (a subject) or Career (an activity). "Save to Log" pauses the timer and hands the
- * session to the Log tab's form; the timer clears only once that entry is saved (done()).
- * Returns {reload(), done(), label}.
+ * ctx = {
+ *   key, store:{get,set}, getNow() -> {date,time}, getConfig(),
+ *   saveEntries(entries) -> added,   keep them and return the new ones (an id that exists is left alone); null = could not store
+ *   editEntry(id), addMissed(target), openTarget(cat),
+ *   addTerm(cat, text) -> {value}|{error}, hideTerm(cat, value) -> {}|{error},
+ *   fresh() -> Promise,              hear from the account first when this device has been away
+ *   onChange(),                      the timer changed: redraw the page
+ * }
+ * The state is read from storage on every action, so a second tab cannot undo the first.
  */
-export function initDeepWork(root, ctx) {
-  const timeEl = root.querySelector('#dw-time');
-  const toggle = root.querySelector('#dw-toggle');
-  const logBtn = root.querySelector('#dw-log');
-  const resetBtn = root.querySelector('#dw-reset');
-  const pick = root.querySelector('#dw-target');
-  const hint = root.querySelector('#dw-hint');
-  let st = load();
+export function initTimer(root, ctx) {
+  const dateEl = root.querySelector('#tm-date');
+  const totalEl = root.querySelector('#tm-total');
+  const groups = Object.fromEntries(UI_CATS.map((c) => [c, buildGroup(c)]));
+  const rows = new Map(); // key -> {li, play, time}
+  let entries = [];
+  let st;
   let tick = null;
-  let menu = null;
+  let busy = false;
+  let shownDay = '';
+  let shownMin = 0; // full minutes of the running session at the last redraw of the page
 
+  const now = () => toSecs(ctx.getNow());
+  const listOf = (c) => shownTerms(c === 'study' ? ctx.getConfig().subjects : ctx.getConfig().careerActivities);
+  const termKey = (c, x) => timerKey({ category: c, detail: c === 'study' ? x.name : x.id });
+  const fallback = () => ({ category: 'study', detail: listOf('study')[0].name });
+  const label = (key) => { const t = timerTarget(key); return itemName(t.category, t.detail); };
+  const raw = () => { try { return JSON.parse(ctx.store.get(ctx.key) || 'null'); } catch { return null; } };
+
+  /** Keep the entries first, then the state: if storing fails, the timer keeps running. */
+  function commit(r, write = ctx.store.set) {
+    const added = r.entries.length ? ctx.saveEntries(r.entries) : [];
+    if (!added) return false;
+    if (!write(ctx.key, JSON.stringify(r.state))) { toast('Could not save the timer in this browser.', 'error'); return false; }
+    st = r.state;
+    if (added.length) tellSaved(added);
+    return true;
+  }
   function load() {
-    try {
-      const v = JSON.parse(ctx.store.get(ctx.key) || 'null');
-      if (v && typeof v.date === 'string' && Number.isFinite(v.secs)) return v;
-    } catch { /* ignore */ }
-    return { date: nowSecs().date, secs: 0, since: null };
+    const r = readTimer(raw(), fallback(), now());
+    st = r.state;
+    if (r.entries.length) commit(r);
   }
-  const save = () => ctx.store.set(ctx.key, JSON.stringify(st));
-  const elapsed = () => st.secs + (st.since !== null ? Math.max(0, nowSecs().secs - st.since) : 0);
 
-  // ------------------------------------------------------------ what the session counts toward
-  function options() {
-    const cfg = ctx.getConfig();
-    return [
-      ...shownTerms(cfg.subjects).map((x) => ({ category: 'study', detail: x.name })),
-      ...shownTerms(cfg.careerActivities).map((x) => ({ category: 'career', detail: x.id })),
-    ];
+  function tellSaved(list) {
+    const last = list[list.length - 1];
+    const name = itemName(last.category, last.subject || last.activity);
+    const sum = fmtHM(list.reduce((n, e) => n + e.minutes, 0));
+    if (list.length > 1) { toast(`Saved ${sum} of ${name} over ${list.length} days.`, 'ok', { tag: 'timer', ms: 6000 }); return; }
+    const on = last.date === ctx.getNow().date ? '' : ` on ${prettyDate(last.date)}`;
+    toast(`Saved ${sum} of ${name}${on}.`, 'ok', { tag: 'timer', ms: 6000, label: 'Edit', onClick: () => ctx.editEntry(last.id) });
   }
-  const valueOf = (t) => `${t.category}:${t.detail}`;
-  function buildPicker() {
-    const opts = options();
-    const groups = [['study', 'Study'], ['career', 'Career']].map(([c, label]) => el('optgroup', { label },
-      opts.filter((o) => o.category === c).map((o) => el('option', { value: valueOf(o), text: fmtTarget(o), 'data-label': shortLabel(o.detail) }))));
-    clear(pick).append(...groups);
-    // No subjects or activities yet: point to Input > Study & CV instead of showing an empty picker.
-    const none = opts.length === 0;
-    root.querySelector('.dw-for').hidden = none;
-    root.querySelector('#dw-empty').hidden = !none;
-    root.querySelector('#dw-toggle').disabled = none;
-    if (!st.target || !opts.some((o) => valueOf(o) === valueOf(st.target))) st.target = opts[0] || null;
-    if (st.target) pick.value = valueOf(st.target);
-    menu?.sync();
-  }
-  pick.addEventListener('change', () => {
-    const [category, ...rest] = pick.value.split(':');
-    st.target = { category, detail: rest.join(':') };
-    save();
-    menu?.sync();
-    paint();
-  });
 
-  function rollover() {
-    const n = nowSecs();
-    if (st.date !== n.date) { st = { ...st, date: n.date, secs: 0, since: st.since !== null ? n.secs : null }; save(); }
+  function stop() {
+    load();
+    if (st.since === null) return true;
+    const key = timerKey(st.target);
+    const r = stopTimer(st, now());
+    if (!commit(r)) return false;
+    if (!r.entries.length && st.carry[key]) toast(`${label(key)}: ${st.carry[key]}s kept. Your hours count from 1 minute.`, 'ok', { tag: 'timer' });
+    return true;
+  }
+
+  async function tap(key) {
+    if (busy) return;
+    const seen = st.since;
+    const ending = seen !== null && timerKey(st.target) === key;
+    if (seen !== null) {
+      busy = true;
+      try { await ctx.fresh(); } finally { busy = false; }
+    }
+    if (!ending) { load(); commit(startTimer(st, timerTarget(key), now())); } else {
+      load();
+      if (st.since === seen) stop(); // else another device already stopped it
+    }
+    changed();
+  }
+  function changed() {
+    clearInterval(tick);
+    tick = setInterval(step, st.since === null ? 30000 : 1000);
+    ctx.onChange();
+  }
+  const minutesNow = () => (st.since === null ? 0 : Math.floor((now() - st.since + (st.carry[timerKey(st.target)] || 0)) / 60));
+  /** The clock moves every second; the week line, the calendar and the charts follow every minute. */
+  function step() {
+    const live = ['overview', 'goals'].includes(document.body.dataset.active);
+    if (ctx.getNow().date !== shownDay || (live && minutesNow() !== shownMin)) ctx.onChange(); else paint();
+  }
+
+  // ------------------------------------------------------------ rows
+
+  function buildGroup(c) {
+    const box = root.querySelector(`.tm-group[data-cat=${c}]`);
+    const goalText = el('span', {});
+    const goal = el('button', { type: 'button', class: 'tm-goal', onclick: () => ctx.openTarget(c) }, goalText, svgIcon(PEN));
+    const fill = el('span', { class: 'fill' });
+    const bar = el('span', { class: 'stat-bar', role: 'progressbar', 'aria-label': `${CAT_LABEL[c]} today`, 'aria-valuemin': '0' }, fill);
+    const ul = el('ul', { class: 'tm-list', 'aria-label': CAT_LABEL[c] });
+    box.querySelector('.card-head').append(goal);
+    box.append(bar, ul, addRow(c));
+    return { goal, goalText, bar, fill, ul };
+  }
+
+  function addRow(c) {
+    const id = `tm-new-${c}`;
+    const input = el('input', { id, type: 'text', maxlength: '40', autocomplete: 'off', enterkeyhint: 'done', placeholder: c === 'study' ? 'e.g. Loss Models' : 'e.g. Networking', 'aria-describedby': `${id}-err` });
+    const err = el('p', { class: 'err', id: `${id}-err`, 'aria-live': 'polite' });
+    const open = el('button', { type: 'button', class: 'tm-add', onclick: () => show(true) }, svgIcon('M12 5v14M5 12h14'), `Add ${NOUN[c]}`);
+    const fail = (msg) => { err.textContent = msg; if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); };
+    const form = el('form', {
+      class: 'term-add', novalidate: true, hidden: true,
+      onsubmit: (ev) => {
+        ev.preventDefault();
+        const r = ctx.addTerm(c, input.value);
+        fail(r.error || '');
+        if (!r.error) input.value = '';
+        input.focus();
+      },
+    }, el('label', { class: 'sr', for: id, text: `New ${NOUN[c]}` }), input,
+    el('button', { type: 'submit', class: 'btn', text: 'Add' }), el('button', { type: 'button', class: 'link-btn', text: 'Close', onclick: () => show(false) }));
+    form.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') show(false); });
+    function show(on) { form.hidden = !on; open.hidden = on; fail(''); if (on) input.focus(); else { input.value = ''; open.focus(); } }
+    return el('div', { class: 'tm-new' }, open, form, err);
+  }
+
+  /** Every listed subject, plus any that is running or has time today although it was taken off the list. */
+  function keysOf(c, secs) {
+    const keys = listOf(c).map((x) => termKey(c, x));
+    for (const k of Object.keys(secs)) if (k.startsWith(`${c}:`) && !keys.includes(k)) keys.push(k);
+    return keys;
+  }
+
+  /** Rows are rebuilt only when the list itself changes, so a tick or a sync never takes a button from under a finger. */
+  function layout(secs) {
+    for (const c of UI_CATS) {
+      const keys = keysOf(c, secs);
+      const g = groups[c];
+      const sig = JSON.stringify(keys);
+      if (g.sig === sig) continue;
+      g.sig = sig;
+      const held = g.ul.contains(document.activeElement) ? [document.activeElement.closest('li').dataset.key, document.activeElement.className] : null;
+      const at = held ? [...g.ul.children].indexOf(document.activeElement.closest('li')) : 0;
+      for (const li of g.ul.children) rows.delete(li.dataset.key);
+      clear(g.ul).append(...keys.map((key) => {
+        const play = el('button', { type: 'button', class: 'tm-play', onclick: () => tap(key) }, svgIcon(PLAY, 'i-play'), svgIcon(STOP, 'i-stop'));
+        const time = el('span', { class: 'tm-time' });
+        const li = el('li', { class: 'tm-row', 'data-key': key }, play, el('span', { class: 'tm-name', text: label(key) }), time,
+          el('button', { type: 'button', class: 'tm-more', 'aria-label': `More for ${label(key)}`, onclick: () => openMenu(key) }, svgIcon(DOTS)));
+        rows.set(key, { li, play, time });
+        return li;
+      }));
+      // A removed row hands the focus to the one that took its place.
+      if (held) (rows.get(held[0])?.li ?? g.ul.children[Math.min(at, keys.length - 1)])?.querySelector(`.${held[1]}`)?.focus({ preventScroll: true });
+    }
   }
 
   function paint() {
-    rollover();
-    const e = elapsed();
-    clear(timeEl).append(...hmsParts(e).flatMap(([n, u], i) => [i ? ' ' : '', n, el('span', { class: 'unit', text: u })]));
-    timeEl.setAttribute('aria-label', fmtHMS(e));
-    const running = st.since !== null;
-    root.classList.toggle('running', running);
-    toggle.setAttribute('aria-label', running ? 'Pause focus timer' : 'Start focus timer');
-    toggle.setAttribute('aria-pressed', String(running));
-    logBtn.disabled = e < 60;
-    resetBtn.disabled = e === 0;
-    // Only what the buttons cannot say: why Save is still disabled.
-    hint.textContent = !running && e > 0 && e < 60 ? 'Run at least 1 min to save.' : '';
-  }
-
-  function run(on) {
-    if (on && st.since === null) st.since = nowSecs().secs;
-    if (!on && st.since !== null) { st.secs = elapsed(); st.since = null; }
-    save();
-    clearInterval(tick);
-    tick = on ? setInterval(paint, 1000) : null;
-    paint();
-  }
-
-  toggle.addEventListener('click', () => run(st.since === null));
-  resetBtn.addEventListener('click', () => { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); });
-  logBtn.addEventListener('click', () => {
-    run(false);
-    const secs = elapsed();
-    const minutes = Math.round(secs / 60);
-    if (minutes < 1 || !st.target) return;
-    ctx.onSave({ secs, minutes, target: st.target });
-  });
-  buildPicker();
-  menu = dropdown(pick, { labelledBy: 'l-dw-target' });
-  run(st.since !== null);
-  return {
-    /** State changed on another device: pick it up without writing it back. */
-    refreshTargets() { buildPicker(); },
-    reload() { st = load(); buildPicker(); clearInterval(tick); tick = st.since !== null ? setInterval(paint, 1000) : null; paint(); },
-    /** The session was saved as a Log entry: start the next one from zero, same target. */
-    done() { st = { date: nowSecs().date, secs: 0, since: null, target: st.target }; run(false); },
-    label: fmtTarget,
-  };
-}
-
-// ---------------------------------------------------------------- daily target sheet (Study / Career cards)
-
-const STEP = 15;
-const PRESETS = [30, 60, 90, 120, 180];
-const PEN = 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z';
-
-/**
- * Adds a "Set daily target" button to each Study/Career card.
- * ctx = {getTarget(cat) -> minutes, getDefault(cat) -> minutes, isCustom(cat) -> bool, save(cat, minutes|null) -> {}|{error}}
- */
-export function initTargetEdit(cards, ctx) {
-  for (const card of cards) {
-    const cat = card.querySelector('.stat-foot')?.dataset.cat;
-    if (!cat) continue;
-    const name = CAT_LABEL[cat];
-    card.append(el('button', {
-      type: 'button', class: 'tg-edit', 'aria-label': `Set daily ${name} target`, title: 'Set daily target',
-      onclick: () => openSheet(cat, name),
-    }, svgIcon(PEN)));
-  }
-
-  function openSheet(cat, name) {
-    let mins = ctx.getTarget(cat);
-    const id = `tg-${cat}`;
-    const input = el('input', {
-      id: `${id}-min`, class: 'tg-input', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1', value: String(mins),
-      'aria-describedby': `${id}-read ${id}-err`,
-    });
-    const read = el('p', { class: 'tg-read', id: `${id}-read`, 'aria-live': 'polite' });
-    const err = el('p', { class: 'form-err', id: `${id}-err`, role: 'alert' });
-    const chips = PRESETS.map((m) => el('button', { type: 'button', class: 'chip-btn', 'data-m': String(m), text: fmtHM(m), onclick: () => set(m) }));
-    const minus = el('button', { type: 'button', class: 'btn tg-step', 'aria-label': `${STEP} minutes less`, text: '−', onclick: () => set(Math.max(STEP, Math.ceil(mins / STEP) * STEP - STEP)) });
-    const plus = el('button', { type: 'button', class: 'btn tg-step', 'aria-label': `${STEP} minutes more`, text: '+', onclick: () => set(Math.min(1440, Math.floor(mins / STEP) * STEP + STEP)) });
-
-    function show() {
-      const ok = Number.isInteger(mins) && mins >= 1 && mins <= 1440;
-      read.textContent = ok ? `${fmtHM(mins)} a day · ${fmtHM(mins * 7)} a week` : 'Type minutes from 1 to 1440.';
-      for (const c of chips) c.setAttribute('aria-pressed', String(+c.dataset.m === mins));
-      minus.disabled = !ok || mins <= STEP;
-      plus.disabled = !ok || mins >= 1440;
+    const secs = timerRows(st, entries, now());
+    layout(secs);
+    const running = st.since === null ? null : timerKey(st.target);
+    for (const [key, r] of rows) {
+      const on = key === running;
+      setText(r.time, fmtClock(secs[key] || 0));
+      r.li.classList.toggle('running', on);
+      r.li.classList.toggle('zero', !secs[key] && !on);
+      const say = `${on ? 'Stop' : 'Start'} ${label(key)}`;
+      if (r.play.getAttribute('aria-label') !== say) r.play.setAttribute('aria-label', say);
     }
-    function set(m) { mins = m; input.value = String(m); err.textContent = ''; show(); }
-    input.addEventListener('input', () => { mins = Number(input.value); err.textContent = ''; show(); });
+    setText(totalEl, fmtClock(Object.values(secs).reduce((a, b) => a + b, 0)));
+    totalEl.classList.toggle('running', !!running);
+    for (const c of UI_CATS) {
+      const g = groups[c];
+      const got = Object.entries(secs).reduce((n, [k, v]) => (k.startsWith(`${c}:`) ? n + Math.floor(v / 60) : n), 0);
+      const target = ctx.getConfig().targets[c];
+      const text = `${fmtHM(got)} of ${fmtHM(target)}`;
+      if (g.goalText.textContent === text) continue;
+      g.goalText.textContent = text;
+      g.goal.setAttribute('aria-label', `${CAT_LABEL[c]} today: ${text}. Change the daily target`);
+      g.bar.setAttribute('aria-valuemax', String(target));
+      g.bar.setAttribute('aria-valuenow', String(Math.min(got, target)));
+      g.bar.setAttribute('aria-valuetext', text);
+      g.fill.style.setProperty('--w', `${Math.min(100, Math.round((100 * got) / target))}%`);
+    }
+  }
 
-    const d = el('dialog', { class: `sheet tg-sheet c-${cat}`, 'aria-labelledby': `${id}-h` });
-    const finish = (value) => {
-      const r = ctx.save(cat, value);
-      if (r?.error) { err.textContent = r.error; input.focus(); return; }
-      d.close();
-    };
-    const def = ctx.getDefault(cat);
-    d.append(
-      el('h2', { id: `${id}-h`, text: `Daily ${name} target` }),
-      el('form', { class: 'tg-form', novalidate: true, onsubmit: (ev) => { ev.preventDefault(); finish(mins); } },
-        el('label', { class: 'sr', for: `${id}-min`, text: 'Minutes a day' }),
-        el('div', { class: 'tg-stepper' }, minus, el('div', { class: 'tg-field' }, input, el('span', { class: 'tg-unit', text: 'min' })), plus),
-        read,
-        el('div', { class: 'presets tg-presets', role: 'group', 'aria-label': 'Quick picks' }, chips),
-        err,
-        ctx.isCustom(cat)
-          ? el('button', { type: 'button', class: 'link-btn tg-reset', text: `Back to default (${fmtHM(def)})`, onclick: () => finish(null) })
-          : null,
-        el('div', { class: 'submit-row' },
-          el('button', { type: 'button', class: 'btn ghost', text: 'Cancel', onclick: () => d.close() }),
-          el('button', { type: 'submit', class: 'btn primary', text: 'Save target' }))));
+  // ------------------------------------------------------------ the 3-dot sheet
+
+  function openMenu(key) {
+    const t = timerTarget(key);
+    const listed = listOf(t.category).some((x) => termKey(t.category, x) === key);
+    const only = listed && listOf(t.category).length <= 1;
+    const id = 'tm-menu-h';
+    const d = el('dialog', { class: 'sheet confirm', 'aria-labelledby': id });
+    const item = (text, fn, props = {}) => el('button', { type: 'button', class: 'btn', text, onclick: () => { d.close(); fn(); }, ...props });
+    d.append(el('h2', { id, text: label(key) }), el('div', { class: 'tm-menu' },
+      item('Add missed time', () => ctx.addMissed(t)),
+      listed
+        ? item('Remove from list', () => removeRow(key, t), { disabled: only })
+        : item('Put back on the list', () => ctx.addTerm(t.category, t.detail)),
+      only ? el('p', { class: 'muted', text: `Keep at least one ${NOUN[t.category]} on the list.` }) : null,
+      el('button', { type: 'button', class: 'btn ghost', text: 'Cancel', onclick: () => d.close() })));
     d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
     d.addEventListener('close', () => d.remove());
     document.body.append(d);
-    show();
     d.showModal();
-    input.focus();
-    input.select();
   }
+
+  function removeRow(key, t) {
+    if (st.since !== null && timerKey(st.target) === key) { if (!stop()) return; changed(); }
+    const r = ctx.hideTerm(t.category, t.detail);
+    if (r.error) { toast(r.error, 'error'); return; }
+    const stays = rows.has(key) ? ' It stays here today because it has time.' : ' Its past time is kept.';
+    toast(`Removed ${label(key)} from the list.${stays}`, 'ok', { label: 'Undo', ms: 6000, onClick: () => ctx.addTerm(t.category, t.detail) });
+  }
+
+  load();
+  tick = setInterval(step, st.since === null ? 30000 : 1000);
+  return {
+    /** list = saved entries (any dates). */
+    render(list) { entries = list; shownDay = ctx.getNow().date; shownMin = minutesNow(); setText(dateEl, `Today, ${prettyDate(shownDay)}`); paint(); },
+    /** What stopping now would save: Progress counts the running session with it. */
+    preview: () => stopTimer(st, now()).entries,
+    /** Storage changed in another tab. */
+    reload() { load(); clearInterval(tick); tick = setInterval(step, st.since === null ? 30000 : 1000); },
+    /** The account's timer arrived: true when the account needs the merged result. */
+    merge(remote, write) {
+      const r = mergeTimer(raw(), remote, fallback(), now());
+      const stored = commit(r, write);
+      this.reload();
+      return stored && r.push;
+    },
+  };
 }
 
-function svgIcon(path) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const p = document.createElementNS(ns, 'path');
-  p.setAttribute('d', path);
-  svg.append(p);
-  return svg;
+// ---------------------------------------------------------------- daily target sheet
+
+const STEP = 15;
+const PRESETS = [30, 60, 90, 120, 180];
+
+/**
+ * The "Daily target" sheet for Study or Career.
+ * ctx = {getTarget(cat) -> minutes, getDefault(cat) -> minutes, isCustom(cat) -> bool, save(cat, minutes|null) -> {}|{error}}
+ */
+export function openTarget(ctx, cat) {
+  const name = CAT_LABEL[cat];
+  let mins = ctx.getTarget(cat);
+  const id = `tg-${cat}`;
+  const input = el('input', {
+    id: `${id}-min`, class: 'tg-input', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1', value: String(mins),
+    'aria-describedby': `${id}-read ${id}-err`,
+  });
+  const read = el('p', { class: 'tg-read', id: `${id}-read`, 'aria-live': 'polite' });
+  const err = el('p', { class: 'form-err', id: `${id}-err`, role: 'alert' });
+  const chips = PRESETS.map((m) => el('button', { type: 'button', class: 'chip-btn', 'data-m': String(m), text: fmtHM(m), onclick: () => set(m) }));
+  const minus = el('button', { type: 'button', class: 'btn tg-step', 'aria-label': `${STEP} minutes less`, text: '−', onclick: () => set(Math.max(STEP, Math.ceil(mins / STEP) * STEP - STEP)) });
+  const plus = el('button', { type: 'button', class: 'btn tg-step', 'aria-label': `${STEP} minutes more`, text: '+', onclick: () => set(Math.min(1440, Math.floor(mins / STEP) * STEP + STEP)) });
+
+  function show() {
+    const ok = Number.isInteger(mins) && mins >= 1 && mins <= 1440;
+    read.textContent = ok ? `${fmtHM(mins)} a day · ${fmtHM(mins * 7)} a week` : 'Type minutes from 1 to 1440.';
+    for (const c of chips) c.setAttribute('aria-pressed', String(+c.dataset.m === mins));
+    minus.disabled = !ok || mins <= STEP;
+    plus.disabled = !ok || mins >= 1440;
+  }
+  function set(m) { mins = m; input.value = String(m); err.textContent = ''; show(); }
+  input.addEventListener('input', () => { mins = Number(input.value); err.textContent = ''; show(); });
+
+  const d = el('dialog', { class: `sheet tg-sheet c-${cat}`, 'aria-labelledby': `${id}-h` });
+  const finish = (value) => {
+    const r = ctx.save(cat, value);
+    if (r?.error) { err.textContent = r.error; input.focus(); return; }
+    d.close();
+  };
+  const def = ctx.getDefault(cat);
+  d.append(
+    el('h2', { id: `${id}-h`, text: `Daily ${name} target` }),
+    el('form', { class: 'tg-form', novalidate: true, onsubmit: (ev) => { ev.preventDefault(); finish(mins); } },
+      el('label', { class: 'sr', for: `${id}-min`, text: 'Minutes a day' }),
+      el('div', { class: 'tg-stepper' }, minus, el('div', { class: 'tg-field' }, input, el('span', { class: 'tg-unit', text: 'min' })), plus),
+      read,
+      el('div', { class: 'presets tg-presets', role: 'group', 'aria-label': 'Quick picks' }, chips),
+      err,
+      ctx.isCustom(cat)
+        ? el('button', { type: 'button', class: 'link-btn tg-reset', text: `Back to default (${fmtHM(def)})`, onclick: () => finish(null) })
+        : null,
+      el('div', { class: 'submit-row' },
+        el('button', { type: 'button', class: 'btn ghost', text: 'Cancel', onclick: () => d.close() }),
+        el('button', { type: 'submit', class: 'btn primary', text: 'Save target' }))));
+  d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  show();
+  d.showModal();
+  input.focus();
+  input.select();
 }

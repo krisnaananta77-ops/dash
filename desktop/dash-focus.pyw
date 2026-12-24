@@ -1,15 +1,17 @@
 r"""Dash Focus timer: a borderless, always-on-top circle on the Windows desktop.
 
 Double-click this file to run it once (Python 3 with tkinter and Pillow: py -m pip install pillow).
-From then on the "Desktop timer" button on Dash's Focus timer card opens it: the first run registers the
+From then on it opens from the Start menu. The first run also registers the
 dashfocus: link for this Windows user (HKCU\Software\Classes\dashfocus; delete that key to undo).
 Only one circle runs at a time.
 - Click the circle to start or pause.  Drag it to move it.  Right-click for the menu.
-- It is the same timer as the Focus timer card in Dash: sign in once (menu > Sign in, email code)
-  and it syncs through Supabase like the phone and the browser.  Save time stays on the dashboard.
+- It is the same timer as Today in Dash: sign in once (menu > Sign in, email code) and it syncs through
+  Supabase like the phone and the browser.  It runs the subject that was last started in Dash.
+- Dash saves the time.  After a stop here the circle keeps showing the session until Dash has saved it.
 
-The timer state matches js/overview.js: {date, secs, since, target}, where `since` and the clock are
-"Jakarta seconds" (Unix time + 7 h, the same number nowSecs() gives in the browser).
+The timer state matches js/store.js: {date, secs, since, target, carry, ended, at, done}. `since`, `ended` and `at`
+are "Jakarta seconds" (Unix time + 7 h, the same number toSecs() gives in the browser). A stop here adds
+[start, seconds] to `parts`; Dash turns each one into an entry and drops the field.
 """
 import ctypes
 import json
@@ -48,7 +50,7 @@ POS_FILE = os.path.join(HOME, "position.json")
 STATE_FILE = os.path.join(HOME, "timer.json")  # last known timer, so it survives a restart while offline
 
 
-# ------------------------------------------------------------------ clock and timer state (mirrors js/overview.js)
+# ------------------------------------------------------------------ clock and timer state (mirrors js/store.js)
 
 def now_secs():
     secs = int(time.time()) + JAKARTA
@@ -63,16 +65,23 @@ def valid(st):
     return isinstance(st, dict) and isinstance(st.get("date"), str) and isinstance(st.get("secs"), (int, float))
 
 
-def rollover(st):
-    date, secs = now_secs()
-    if st["date"] != date:
-        st = {**st, "date": date, "secs": 0, "since": secs if st.get("since") is not None else None}
-    return st
+def toggled(st):
+    """Start or stop. Midnight needs nothing here: Dash cuts a session into days when it saves it."""
+    now = now_secs()[1]
+    at = max(now, int(st.get("at") or 0) + 1)
+    since = st.get("since")
+    if since is None:
+        since = max(now, int(st.get("ended") or 0) + 1)
+        return {**st, "since": since, "at": max(at, since)}
+    parts = [*(st.get("parts") or []), [int(since), int(max(0, now - since))]][-150:]
+    done = [*(st.get("done") or []), int(since)][-20:]
+    return {**st, "since": None, "parts": parts, "done": done, "ended": max(int(st.get("ended") or 0), int(since)), "at": at}
 
 
 def elapsed(st):
     since = st.get("since")
-    return st["secs"] + (max(0, now_secs()[1] - since) if since is not None else 0)
+    kept = st["secs"] + sum(p[1] for p in st.get("parts") or [])
+    return kept + (max(0, now_secs()[1] - since) if since is not None else 0)
 
 
 def compact(total):
@@ -282,8 +291,11 @@ class Circle:
     def __init__(self):
         self.cloud = Cloud()
         saved = read_json(STATE_FILE)
-        self.st = saved if valid(saved) else fresh_state()
+        box = saved if isinstance(saved, dict) and "state" in saved else {"state": saved}  # before v55: the bare state
+        self.st = box["state"] if valid(box["state"]) else fresh_state()
         self.local_change = 0.0  # when this window last changed the timer; a pull right after it is ignored
+        self.dirty = bool(box.get("dirty"))  # a click here has not reached the server yet; Dash settles the two states
+        self.lock = threading.Lock()  # one push at a time, so an older one never lands last
         self.note = ""
         self.last_sync = 0.0  # when the server last answered
 
@@ -340,23 +352,23 @@ class Circle:
 
     # --- timer
     def toggle(self):
-        st = rollover(self.st)
-        if st.get("since") is None:
-            st = {**st, "since": now_secs()[1]}
-        else:
-            st = {**st, "secs": elapsed(st), "since": None}
+        st = toggled(self.st)
         self.st = st
+        self.dirty = True
         self.local_change = time.time()
-        write_json(STATE_FILE, st)
+        self.keep()
         self.paint()
         self.push()
+
+    def keep(self):
+        """On disk too, with the unsent mark: a restart while offline loses nothing."""
+        write_json(STATE_FILE, {"state": self.st, "dirty": self.dirty})
 
     def tick(self):
         self.paint()
         self.root.after(1000 - int(time.time() * 1000) % 1000 + 5, self.tick)
 
     def paint(self):
-        self.st = rollover(self.st)
         running = self.st.get("since") is not None
         look = (self.note or compact(elapsed(self.st)), running, bool(self.note))
         if look != self.shown:  # redraw only when something visible changed
@@ -367,20 +379,34 @@ class Circle:
     def push(self):
         if not self.cloud.signed_in():
             return
-        st = dict(self.st)
-        threading.Thread(target=self._push, args=(st,), daemon=True).start()
+        threading.Thread(target=self._push, daemon=True).start()
 
-    def _push(self, st):
+    def _push(self):
         try:
-            self.cloud.put_deep(st)
+            with self.lock:
+                st = self.st  # the newest state, never changed in place
+                self.cloud.put_deep(st)
             self.last_sync = time.time()
-            self.root.after(0, self.set_note, "")
+            self.root.after(0, self.pushed, st)
         except (urllib.error.URLError, OSError):
             self.root.after(0, self.set_note, "offline")
 
+    def pushed(self, st):
+        if self.st is st:
+            self.dirty = False
+            self.keep()
+        self.set_note("")
+
+    def sync(self):
+        """Send a click that did not get through; otherwise hear from the server."""
+        if self.dirty:
+            self.push()
+        else:
+            threading.Thread(target=self._pull, daemon=True).start()
+
     def pull_loop(self):
         if self.cloud.signed_in():
-            threading.Thread(target=self._pull, daemon=True).start()
+            self.sync()
         self.root.after(POLL_SECS * 1000, self.pull_loop)
 
     def _pull(self):
@@ -396,10 +422,10 @@ class Circle:
         self.last_sync = time.time()
         self.set_note("")
         # A click here after the pull started wins; the next pull brings the server back in step.
-        if asked < self.local_change + 2 or not valid(deep):
+        if self.dirty or asked < self.local_change + 2 or not valid(deep):
             return
         self.st = deep
-        write_json(STATE_FILE, deep)
+        self.keep()
 
     def set_note(self, note):
         self.note = note
@@ -411,12 +437,12 @@ class Circle:
         if self.cloud.signed_in():
             when = time.strftime("%H:%M", time.localtime(self.last_sync)) if self.last_sync else "not yet"
             m.add_command(label=f"Synced as {self.cloud.session.get('email', '')} · last {when}", state="disabled")
-            m.add_command(label="Sync now", command=lambda: threading.Thread(target=self._pull, daemon=True).start())
+            m.add_command(label="Sync now", command=self.sync)
         else:
             m.add_command(label="Not synced: only this PC", state="disabled")
             m.add_command(label="Sign in to sync…", command=self.sign_in)
         m.add_separator()
-        m.add_command(label="Open Dash (save time)", command=lambda: webbrowser.open(SITE))
+        m.add_command(label="Open Dash", command=lambda: webbrowser.open(SITE))
         if self.cloud.signed_in():
             m.add_command(label="Sign out", command=self.sign_out)
         m.add_separator()
@@ -454,11 +480,14 @@ class Circle:
             messagebox.showerror("Sign in", f"That link or code did not work (a link works once, and only if it was not opened): {err}", parent=self.root)
             return
         self.local_change = 0
-        threading.Thread(target=self._pull, daemon=True).start()
+        self.dirty = self.st.get("since") is not None or elapsed(self.st) > 0  # time from before the sign-in goes along
+        self.sync()
 
     def sign_out(self):
         self.cloud.sign_out()
         self.st = fresh_state()
+        self.dirty = False
+        self.keep()  # the next account must not get this timer
 
 
 def quiet_python():

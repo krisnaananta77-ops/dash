@@ -1,4 +1,4 @@
-// Brain dump bar on Today: up to DUMP_MAX small, non-urgent things. Tick one to clear it (Undo in the toast).
+// Brain dump bar on Plan: up to DUMP_MAX small, non-urgent things. Tick one to clear it (Undo in the toast).
 import { DUMP_MAX, DUMP_TEXT_MAX, normalizeDump, addDump, removeDump, restoreDump } from './store.js';
 import { el, clear, toast } from './ui.js';
 

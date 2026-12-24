@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Dash
-description: A personal study log that turns focus sessions into Study and Career hours on one person's phone and PC. Dark only, steady and exact, a study desk at night. Quiet neutral chrome, one glacier-blue accent, and the color goes into two moments, the running Focus timer and the This week chart.
+description: A personal study log that turns focus sessions into Study and Career hours on one person's phone and PC. Dark only, steady and exact, a study desk at night. Quiet neutral chrome, one glacier-blue accent, and the color goes into two moments, the running timer and the study-hours calendar.
 colors:
   primary: "#8ecae6"
   on-primary: "#06202b"
@@ -22,7 +22,6 @@ colors:
   action-hover: "#f6f8fb"
   on-action: "#0e1116"
   focus-ring: "#a9bcd8"
-  timer-tint: "#a9b6c8"
   study: "#7fa6e8"
   study-ink: "#b3cbf3"
   career: "#d9b27c"
@@ -33,17 +32,17 @@ colors:
 typography:
   display-timer:
     fontFamily: Figtree
-    fontSize: 3.1rem
+    fontSize: 4.5rem
     fontWeight: 300
-    lineHeight: 1
+    lineHeight: 1.1
     letterSpacing: -0.03em
     fontFeature: '"tnum" 1'
   display-stat:
     fontFamily: Figtree
-    fontSize: 3.4rem
+    fontSize: 2.6rem
     fontWeight: 300
-    lineHeight: 1
-    letterSpacing: -0.03em
+    lineHeight: 1.2
+    letterSpacing: -0.02em
     fontFeature: '"tnum" 1'
   headline-view:
     fontFamily: Figtree
@@ -126,9 +125,9 @@ components:
   list-divider:
     backgroundColor: "{colors.border}"
     height: 1px
-  heat-cell-empty:
+  calendar-cell-empty:
     backgroundColor: "{colors.track}"
-    rounded: 4px
+    rounded: "{rounded.xs}"
   card:
     backgroundColor: "{colors.surface-card}"
     textColor: "{colors.on-surface}"
@@ -200,7 +199,7 @@ components:
     backgroundColor: "{colors.focus-ring}"
     size: 3px
   timer-running:
-    textColor: "{colors.timer-tint}"
+    textColor: "{colors.primary}"
   progress-bar:
     backgroundColor: "{colors.hairline}"
     rounded: 3px
@@ -213,12 +212,12 @@ Source of truth for how Dash looks and reads. The values in the front matter mir
 
 ## Overview
 
-Dash is a personal log for one student: a focus timer, a daily plan, and the hours that add up to Study and Career. People open it many times a day, often on an Android phone, for a few seconds at a time. The interface has to read in one glance and then get out of the way.
+Dash is a personal log for one student: a timer per subject, a daily plan, and the hours that add up to Study and Career. People open it many times a day, often on an Android phone, for a few seconds at a time. The interface has to read in one glance and then get out of the way.
 
 - **Character:** steady, exact, a little quiet. It never cheers, never nags, never decorates.
 - **World:** a study desk at night. Dark room, one desk lamp, a stopwatch, a ruled notebook. That world sets the near-black surfaces, the lamp-amber of Career, and the cool glacier blue of the timer.
-- **Moments:** the richness goes into two places only. The running **Focus timer** (big light figures, the one accent) and the **This week chart** (bars against the daily target). Everything else is quiet chrome.
-- **Signature:** the daily target as one thin dashed line. Today it appears in the week chart; when the Study and Career bars get a target mark, it uses the same dash.
+- **Moments:** the richness goes into two places only. The **total on Today** (big light figures, accent while running) and the **study-hours calendar** on Progress (a month shaded in the accent). Everything else is quiet chrome.
+- **Signature:** the daily target as one thin dashed line. It appears in the week chart; when the Study and Career bars get a target mark, it uses the same dash.
 - **Lessons taken from references** (not copied): from Linear, depth by a surface ladder and hairlines with no drop shadows on dark, and one accent used only for the main action, selection and focus. From Oura, daily numbers shown as calm figure cards with one clear comparison each.
 
 ## Colors
@@ -229,7 +228,7 @@ Dark only (`color-scheme: dark`). Surfaces stay neutral graphite so the content 
 - **Graphite card (`surface-card` #16191e to `surface-card-low` #111317):** every card, a short top-to-bottom tone shift inside one neutral.
 - **Tile (`surface-tile`) and field (`surface-field`):** figures, list items and inputs inside a card, one step lighter. In CSS they are white at 3.5% and 4% over the card (`--tile`, `--field`); the tokens hold the color they come out as on a card, so contrast checks read true.
 - **Off-white ink (`on-surface` #eef1f5):** never pure white. Secondary text `on-surface-2` (72%), quiet text `on-surface-3` (56%) and `muted` #8d919a. All are at least 5.6:1 on every surface.
-- **Glacier blue (`primary` #8ecae6):** the one accent. Timer state, sync state, the heatmap scale, checks. Never a card fill or a background wash.
+- **Glacier blue (`primary` #8ecae6):** the one accent. Timer state, sync state, the calendar scale, checks. Never a card fill or a background wash.
 - **Off-white action (`action` #e4e8ee):** the primary button is a light ink button with dark text, not a colored one.
 - **Categories:** Study blue `study` #7fa6e8, Career lamp amber `career` #d9b27c. Used only as an 8 px dot, a progress bar or a chart series. Exercise exists in the data but is not shown.
 - **Meaning:** `up` mint for a gain, `error` coral for a drop or an error. Toned down to sit inside the palette.
@@ -241,7 +240,7 @@ One family: **Figtree**, self-hosted (`fonts/figtree-latin-wght-normal.woff2`, S
 - Weights 300 (big figures only), 400 and 500. 600 only for small labels and buttons. Never 700 or more.
 - Hierarchy comes from size and ink color, not weight.
 - Every number uses tabular figures (`font-variant-numeric: tabular-nums` on the body).
-- Big figures shrink with the screen: the timer is `clamp(2.3rem, 3.6vw, 3.1rem)`, the Study and Career figures `clamp(2.6rem, 4vw, 3.4rem)`; the tokens hold the largest step.
+- Big figures shrink with the screen: the total on Today is `clamp(3.5rem, 7vw, 4.5rem)`, the calendar total 2.6rem; the tokens hold the largest step.
 - Sentence case everywhere. No uppercase tracked labels, no italic, no negative tracking below `figure-md`.
 - Nothing below 12 px (`label-sm`, 0.75rem).
 
@@ -253,11 +252,12 @@ Mobile first; two columns from 900 px.
 - **Page:** content capped at 1180 px, 16 px side padding plus safe areas.
 - **Sections:** 24 px apart on phones, 32 px from 900 px. Space inside a card is always smaller than space between cards.
 - **Cards:** 24 px padding. Tiles inside cards 16 px (12 px under 420 px).
-- **Today:** status line (date, time today, tasks, week, streak), then Focus timer + Study + Career in one row (timer 1.5 fr), then Brain dump, Today's plan, This week.
-- **Progress:** This week vs last week (full width), then pairs: At a glance + Streaks, This month by subject + Last 12 weeks.
+- **Today:** date, total time today, one quiet line (week, streak, tasks), then a Study list and a Career list (two columns from 900 px). Nothing else: a first-time visitor should see what to tap.
+- **Plan:** the planner, then Brain dump.
+- **Progress:** Study hours (calendar left, totals right from 900 px), This week chart, This week vs last week, then At a glance + Streaks.
 - **Input:** History first, Sync and Data last.
 - **Navigation:** the four sections (Today, Plan, Progress, Input) in a dock with icon and text label. In the header on desktop, fixed at the bottom on phones (64 px tall, label under the icon).
-- **Tap targets:** at least 44 × 44 px on touch screens. Heatmap cells may be 28 px only with a fine pointer.
+- **Tap targets:** at least 44 × 44 px on touch screens. Calendar cells are 48 px high on phones and at least 44 px wide at 412 px.
 
 ## Elevation & Depth
 
@@ -268,9 +268,9 @@ Flat. Depth comes from the surface ladder (page → card → tile) and 1 px hair
 Nested radii: an inner radius is the outer radius minus the padding between them, never under 4 px.
 
 - `lg` 20 px: cards and the save sheet.
-- `md` 16 px: Today's plan tiles, dropdown menus.
+- `md` 16 px: tiles.
 - `sm` 12 px: buttons, inputs, figure tiles.
-- `xs` 8 px: small bits, bars, swatches.
+- `xs` 8 px: calendar cells, small bits, bars, swatches.
 - `full`: only real toggles and the dock (segments, dock tabs, round icon buttons). Not for cards or ordinary buttons.
 
 ## Motion & Micro-interaction
@@ -287,9 +287,9 @@ Motion explains a change; nothing moves for decoration and nothing loops.
 
 - **Tone:** plain, calm, exact. No exclamation marks, no greeting, no praise ("Nice work"), no hype, no emoji.
 - **Capitalization:** sentence case on headings, buttons, labels and tabs.
-- **Terminology:** Study, Career (categories); subject (a Study item), activity (a Career item); task (a Plan item); Focus timer; Save time; Brain dump. One word per concept.
-- **Buttons:** a verb that names the outcome: "Save time", "Add missed time", "Open Plan", "Export XLSX".
-- **Numbers carry their comparison:** "+1h 15m vs last week", "4 of 6 days". Time reads `1h 45m`, `45m`, `0m`; targets read `120 min`.
+- **Terminology:** Study, Career (categories); subject (a Study item), activity (a Career item); task (a Plan item); timer (play and stop); Add missed time; Brain dump. One word per concept.
+- **Buttons:** a verb that names the outcome: "Add time", "Save changes", "Open Plan", "Export XLSX".
+- **Numbers carry their comparison:** "+1h 15m vs last week", "4 of 6 days". Time reads `1h 45m`, `45m`, `0m`; targets read `45m of 2h`; a running or timed row reads `0:45:12`; calendar cells `1:45`.
 - **Empty states** say what belongs there and the next step: "Nothing planned. Add a task in Plan."
 - **Errors** say what happened and what to do, without apology.
 - **Labels** have no trailing period. UI text stays English.
@@ -299,14 +299,15 @@ Motion explains a change; nothing moves for decoration and nothing loops.
 Built in plain HTML, CSS and ES modules (no framework). Class names in `css/style.css`:
 
 - **Card** `.card`: graphite surface, 1 px hairline, `rounded.lg`, 24 px padding. Header row `.card-head` with an `h2` and at most one action.
-- **Stat card** `.stat` (Focus timer, Study, Career): an 8 px category dot before the title, one big figure, a 6 px progress bar toward the daily target.
+- **Timer group** `.tm-group` (Study, Career): an 8 px category dot before the title, "45m of 2h" with a pencil for the target, a 6 px bar, then the rows.
+- **Timer row** `.tm-row`: 56 px, a 44 px round play button on the field surface, the name (wraps, never cut), time today, a ⋮ button. The running row changes only its button (solid accent, dark icon) and its time color. No row tint, glow or pulse.
 - **Figure tile** `.sum-tile`, `.rv-tile`: label, figure, one comparison line, one quiet sub line. No icons, sparklines or mini charts inside.
 - **Buttons** `.btn`: 44 px high, `rounded.sm`. One primary (`.btn.primary`, off-white) per view. Secondary is the field surface. Text buttons `.link-btn` still keep a 44 px target.
 - **Segments** `.seg`, `.cat-chips`: a dark track with a sliding lens; the choice gets ink color and weight 600.
 - **Dock** `.dock-bar .tab`: icon (20 to 22 px, 1.8 stroke, one line-icon set) plus text label.
 - **Inputs:** field surface, 44 px, hairline that brightens on focus; errors in `error` under the field.
 - **Lists** (`.rv-row`, history rows): one row height (44 px or more) per list, hairline dividers, numbers right-aligned.
-- **Heatmap:** month labels on top, weekday labels left, five accent steps, "Less … More" legend.
+- **Study-hours calendar** `.cal-cell`: day number and `h:mm`, five accent steps (`.l1` to `.l5`, dark ink on the last two), "Less … More" legend. The chosen day has a 2 px ink ring; today is underlined. One tab stop, arrow keys move.
 - **Focus ring:** 3 px `focus-ring` outline, 2 px offset, on every interactive element.
 
 ## Do's and Don'ts

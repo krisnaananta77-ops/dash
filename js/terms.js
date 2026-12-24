@@ -1,4 +1,4 @@
-// "Study & CV" tab on Input: the lists that fill the Focus timer and the save popup.
+// "Study & CV" tab on Input: the lists behind the rows on Today and the save popup.
 // Study subjects and Career/CV activities are personal terms (store.js addTerm/hideTerm), synced with the planner.
 import { el, clear, niceName, toast } from './ui.js';
 
