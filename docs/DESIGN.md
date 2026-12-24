@@ -255,7 +255,7 @@ Mobile first; two columns from 900 px.
 - **Today:** date, total time today, one quiet line (week, streak, tasks), then a Study list and a Career list (two columns from 900 px). Nothing else: a first-time visitor should see what to tap.
 - **Plan:** the planner, then Brain dump.
 - **Progress:** Study hours (calendar left, totals right from 900 px), This week chart, This week vs last week, then At a glance + Streaks.
-- **Input:** History first, Sync and Data last.
+- **Input:** History first, Sync and Data last. On phones the History filters sit behind one row, "Filter and sort", that names what is on; from 701 px they are always open.
 - **Navigation:** the four sections (Today, Plan, Progress, Input) in a dock with icon and text label. In the header on desktop, fixed at the bottom on phones (64 px tall, label under the icon).
 - **Tap targets:** at least 44 × 44 px on touch screens. Calendar cells are 48 px high on phones and at least 44 px wide at 412 px.
 

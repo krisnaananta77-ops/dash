@@ -112,3 +112,7 @@
 - **Fixed on phones:** "Moved most" numbers now line up at the right edge.
 - **History:** dates read "Sat 5 Dec", times read "1h 30m", career names match Today. "4-day Study streak" instead of "4 days Study streak". The two streak tiles fill the row.
 - Removed CSS rules that nothing uses.
+
+## 2026-12-24: v60, History filters behind one row on phones
+- **Request (Krisna):** the filters took almost a full phone screen before the first entry.
+- One row, "Filter and sort", opens them and shows what is on, for example "Study, Sat 5 Dec, Newest". Desktop is unchanged.

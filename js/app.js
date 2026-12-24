@@ -254,6 +254,14 @@ function matches(e, f) {
 
 const SORT_OPTIONS = [['newest', 'date', 'desc'], ['oldest', 'date', 'asc'], ['longest', 'minutes', 'desc'], ['shortest', 'minutes', 'asc'], ['category', 'category', 'asc']];
 
+/** What the closed filter row on phones says: "Study, Sat 5 Dec, Newest". */
+function filterSummary(f, sortIndex) {
+  const dates = f.from && f.from === f.to ? prettyDate(f.from)
+    : [f.from && `from ${prettyDate(f.from)}`, f.to && `to ${prettyDate(f.to)}`].filter(Boolean).join(' ');
+  const sort = SORT_OPTIONS[sortIndex]?.[0];
+  return [CAT_LABEL_SHORT[f.category], dates, f.q && `\u201c${f.q}\u201d`, sort && sort[0].toUpperCase() + sort.slice(1)].filter(Boolean).join(', ');
+}
+
 function setSort(key) {
   const cur = state.sort;
   state.sort = cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'minutes' || key === 'date' ? 'desc' : 'asc' };
@@ -318,6 +326,7 @@ export function render() {
   $('log-more').hidden = rows.length <= shown.length;
 
   $('flt-clear').hidden = !filtered;
+  $('flt-sum').textContent = filterSummary(state.filters, opt);
   if (planner) planner.render();
 
   renderPendingBar(dataEls(), { badge: badgeState(localIds.size), local: localIds.size, showLocal: !cloudOn }, all.length > 0);
@@ -431,7 +440,11 @@ function bindFilters() {
     for (const id of Object.keys(map)) $(id).value = '';
     state.filters.from = ''; state.filters.to = ''; state.filters.q = '';
     setCat('');
-    radios[0].focus();
+    (radios[0].offsetParent ? radios[0] : $('flt-toggle')).focus();
+  });
+  $('flt-toggle').addEventListener('click', (ev) => {
+    const b = ev.currentTarget;
+    b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
   });
   $('flt-sort').addEventListener('change', (ev) => {
     const [, key, dir] = SORT_OPTIONS.find(([v]) => v === ev.target.value);
