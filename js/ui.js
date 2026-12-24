@@ -108,7 +108,7 @@ export function renderByItem(root, rows, emptyText) {
   for (const r of rows) {
     const name = itemName(r.category, r.name);
     root.append(el('li', { class: `by-row c-${r.category}` },
-      el('span', { class: 'by-name' }, el('span', { class: 'by-cat', text: CAT_LABEL[r.category] }), ` ${name}`),
+      el('span', { class: 'by-name' }, el('i', { class: 'rv-dot', 'aria-hidden': 'true' }), el('span', { class: 'sr', text: `${CAT_LABEL[r.category]}: ` }), el('span', { class: 'by-text', text: name })),
       el('b', { class: 'by-n', text: fmtHM(r.minutes) }),
       el('span', { class: 'by-bar', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.max(3, Math.round((100 * r.minutes) / top))}%` })),
     ));
@@ -197,7 +197,7 @@ function detailNodes(e) {
   let main = '';
   if (e.category === 'study') main = e.subject + (e.topic ? ` – ${e.topic}` : '');
   else if (e.category === 'exercise') main = e.type + (e.intensity ? ` (${e.intensity})` : '');
-  else main = niceName(e.activity);
+  else main = itemName('career', e.activity);
   parts.push(el('span', { class: 'd-main', text: main }));
   if (e.notes) parts.push(el('span', { class: 'd-notes', text: e.category === 'study' && e.topic ? ` | ${e.notes}` : ` – ${e.notes}` }));
   if (e.output && /^https?:\/\/\S+$/.test(e.output)) {
@@ -206,15 +206,17 @@ function detailNodes(e) {
   return parts;
 }
 
-/** marks = {pendingIds:Set, removableIds:Set, pendingLabel} */
+/** marks = {pendingIds:Set, removableIds:Set, pendingLabel, onEdit, year}: dates outside `year` show theirs. */
 export function renderTable(root, entries, marks, onRemove, emptyText, sort, onSort) {
-  const { pendingIds, removableIds, pendingLabel = 'pending', onEdit } = marks;
+  const { pendingIds, removableIds, pendingLabel = 'pending', onEdit, year } = marks;
   clear(root);
   if (!entries.length) { root.append(el('p', { class: 'empty', text: emptyText })); return; }
   const frag = document.createDocumentFragment();
   const rows = document.createDocumentFragment();
   for (const e of entries) {
     const isPending = pendingIds.has(e.id);
+    const day = prettyDate(e.date) + (e.date.slice(0, 4) === year ? '' : ` ${e.date.slice(0, 4)}`);
+    const say = `${day}, ${CAT_LABEL[e.category]}, ${fmtHM(e.minutes)}`;
     const tags = el('td', { class: 'c-tags', 'data-label': 'Tags' });
     if (isPending) tags.append(el('span', { class: 'tag t-pending', text: pendingLabel }));
     if (e.deep) tags.append(el('span', { class: 'tag t-deep', text: 'focus' }));
@@ -223,26 +225,26 @@ export function renderTable(root, entries, marks, onRemove, emptyText, sort, onS
       if (onEdit) {
         tags.append(el('button', {
           type: 'button', class: 'btn small', text: 'Edit', 'data-id': e.id,
-          'aria-label': `Edit: ${e.date} ${e.category} ${e.minutes} minutes`,
+          'aria-label': `Edit: ${say}`,
           onclick: () => onEdit(e),
         }));
       }
       tags.append(el('button', {
         type: 'button', class: 'btn small ghost', text: 'Remove', 'data-id': e.id,
-        'aria-label': `Remove: ${e.date} ${e.category} ${e.minutes} minutes`,
+        'aria-label': `Remove: ${say}`,
         onclick: () => onRemove(e.id),
       }));
     }
     rows.append(el('tr', { class: `row c-${e.category}`, style: `view-transition-name:r${String(e.id).replace(/[^a-zA-Z0-9_-]/g, '')}` },
-      el('td', { class: 'c-date', 'data-label': 'Date', text: e.date }),
+      el('td', { class: 'c-date', 'data-label': 'Date', text: day }),
       el('td', { class: 'c-cat', 'data-label': 'Category' }, el('span', { class: `tag cat-tag c-${e.category}`, text: CAT_LABEL[e.category] })),
-      el('td', { class: 'c-min num', 'data-label': 'Minutes' }, el('b', { text: String(e.minutes) }), el('span', { class: 'muted', text: ' min' })),
+      el('td', { class: 'c-min num', 'data-label': 'Time' }, el('b', { text: fmtHM(e.minutes) })),
       el('td', { class: 'c-detail', 'data-label': 'Detail' }, detailNodes(e)),
       el('td', { class: 'c-src muted', 'data-label': 'Source', text: e.source }),
       tags,
     ));
   }
-  const sortable = { Date: 'date', Category: 'category', Min: 'minutes', Detail: 'detail' };
+  const sortable = { Date: 'date', Category: 'category', Time: 'minutes', Detail: 'detail' };
   const th = (h) => {
     const key = sortable[h];
     if (!key) return el('th', { scope: 'col', text: h });
@@ -250,7 +252,7 @@ export function renderTable(root, entries, marks, onRemove, emptyText, sort, onS
     return el('th', { scope: 'col', 'aria-sort': active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none' },
       el('button', { type: 'button', class: 'th-btn', 'data-key': key, onclick: () => onSort(key) }, h, el('span', { class: 'arrow', 'aria-hidden': 'true', text: active ? (sort.dir === 'asc' ? ' \u25B2' : ' \u25BC') : '' })));
   };
-  const head = el('thead', {}, el('tr', {}, ...['Date', 'Category', 'Min', 'Detail', 'Src', 'Tags'].map(th)));
+  const head = el('thead', {}, el('tr', {}, ...['Date', 'Category', 'Time', 'Detail', 'Src', 'Tags'].map(th)));
   frag.append(el('table', { class: 'log' }, head, el('tbody', {}, rows)));
   root.append(frag);
 }

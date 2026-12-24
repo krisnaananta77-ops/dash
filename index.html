@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-Cdz7CsL9YlTHlP7QOCG5R8gFanZoUJjbeyVgVQFFLLM='; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://wqyrnwytqlturixalhcb.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com 'sha256-rZXEoXn/t63IgUfSbyAzM4aMnhP1Sd8MMOkg5NIB1t4='; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://wqyrnwytqlturixalhcb.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
@@ -12,11 +12,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Dash</title>
 <link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=55">
+<link rel="stylesheet" href="css/style.css?v=57">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
-<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=55","./js/app.js":"./js/app.js?v=55","./js/calendar.js":"./js/calendar.js?v=55","./js/charts.js":"./js/charts.js?v=55","./js/cloud-config.js":"./js/cloud-config.js?v=55","./js/cloud.js":"./js/cloud.js?v=55","./js/dump.js":"./js/dump.js?v=55","./js/export.js":"./js/export.js?v=55","./js/overview.js":"./js/overview.js?v=55","./js/planner.js":"./js/planner.js?v=55","./js/store.js":"./js/store.js?v=55","./js/terms.js":"./js/terms.js?v=55","./js/ui.js":"./js/ui.js?v=55"}}</script>
-<script type="module" src="js/app.js?v=55"></script>
+<script type="importmap">{"imports":{"./js/account.js":"./js/account.js?v=57","./js/app.js":"./js/app.js?v=57","./js/calendar.js":"./js/calendar.js?v=57","./js/charts.js":"./js/charts.js?v=57","./js/cloud-config.js":"./js/cloud-config.js?v=57","./js/cloud.js":"./js/cloud.js?v=57","./js/dump.js":"./js/dump.js?v=57","./js/export.js":"./js/export.js?v=57","./js/overview.js":"./js/overview.js?v=57","./js/planner.js":"./js/planner.js?v=57","./js/store.js":"./js/store.js?v=57","./js/terms.js":"./js/terms.js?v=57","./js/ui.js":"./js/ui.js?v=57"}}</script>
+<script type="module" src="js/app.js?v=57"></script>
 </head>
 <body>
 <a class="skip" href="#deep-work">Skip to the timer list</a>
@@ -32,6 +32,7 @@
       <button type="button" class="tab" data-view="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><span class="tab-l">Input</span></button>
     </nav>
   </div>
+  <button type="button" class="now js-goto" id="now-timer" data-goto="overview" hidden><span class="now-name"></span><span class="now-time"></span></button>
 </header>
 
 <div id="banners" class="banners"></div>

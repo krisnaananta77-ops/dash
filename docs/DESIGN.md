@@ -289,7 +289,7 @@ Motion explains a change; nothing moves for decoration and nothing loops.
 - **Capitalization:** sentence case on headings, buttons, labels and tabs.
 - **Terminology:** Study, Career (categories); subject (a Study item), activity (a Career item); task (a Plan item); timer (play and stop); Add missed time; Brain dump. One word per concept.
 - **Buttons:** a verb that names the outcome: "Add time", "Save changes", "Open Plan", "Export XLSX".
-- **Numbers carry their comparison:** "+1h 15m vs last week", "4 of 6 days". Time reads `1h 45m`, `45m`, `0m`; targets read `45m of 2h`; a running or timed row reads `0:45:12`; calendar cells `1:45`.
+- **Numbers carry their comparison:** "+1h 15m vs last week", "4 of 6 days". Time reads `1h 45m`, `45m`, `0m`; targets read `45m of 2h`; a running or timed row reads `0:45:12`; calendar cells `1:45`. Dates read `Sat 5 Dec`, with the year only when it is not this year.
 - **Empty states** say what belongs there and the next step: "Nothing planned. Add a task in Plan."
 - **Errors** say what happened and what to do, without apology.
 - **Labels** have no trailing period. UI text stays English.
@@ -301,13 +301,15 @@ Built in plain HTML, CSS and ES modules (no framework). Class names in `css/styl
 - **Card** `.card`: graphite surface, 1 px hairline, `rounded.lg`, 24 px padding. Header row `.card-head` with an `h2` and at most one action.
 - **Timer group** `.tm-group` (Study, Career): an 8 px category dot before the title, "45m of 2h" with a pencil for the target, a 6 px bar, then the rows.
 - **Timer row** `.tm-row`: 56 px, a 44 px round play button on the field surface, the name (wraps, never cut), time today, a ⋮ button. The running row changes only its button (solid accent, dark icon) and its time color. No row tint, glow or pulse.
+- **Running timer** `.now`: name and clock at the right of the header while a timer runs, on every tab but Today. Quiet ink name, accent clock, 44 px target, opens Today. A long name is cut, never the clock.
 - **Figure tile** `.sum-tile`, `.rv-tile`: label, figure, one comparison line, one quiet sub line. No icons, sparklines or mini charts inside.
 - **Buttons** `.btn`: 44 px high, `rounded.sm`. One primary (`.btn.primary`, off-white) per view. Secondary is the field surface. Text buttons `.link-btn` still keep a 44 px target.
 - **Segments** `.seg`, `.cat-chips`: a dark track with a sliding lens; the choice gets ink color and weight 600.
 - **Dock** `.dock-bar .tab`: icon (20 to 22 px, 1.8 stroke, one line-icon set) plus text label.
 - **Inputs:** field surface, 44 px, hairline that brightens on focus; errors in `error` under the field.
 - **Lists** (`.rv-row`, history rows): one row height (44 px or more) per list, hairline dividers, numbers right-aligned.
-- **Study-hours calendar** `.cal-cell`: day number and `h:mm`, five accent steps (`.l1` to `.l5`, dark ink on the last two), "Less … More" legend. The chosen day has a 2 px ink ring; today is underlined. One tab stop, arrow keys move.
+- **Study-hours calendar** `.cal-cell`: day number and `h:mm`, five accent steps (`.l1` to `.l5`, dark ink on the last two), "Less … More" legend. The chosen day has a 2 px ink ring; today is underlined. In Week mode the seven counted days get a 1 px quiet ring. One tab stop, arrow keys move.
+- **Time per subject** `.by-row`: an 8 px category dot, the name, the time, and a 6 px bar in the category color.
 - **Focus ring:** 3 px `focus-ring` outline, 2 px offset, on every interactive element.
 
 ## Do's and Don'ts

@@ -41,9 +41,11 @@ export function initCalendar(root, ctx) {
     if (month !== built) build(month);
     setText($('#cal-title'), monthName(month));
     next.disabled = month >= today.slice(0, 7);
+    const r = periodReport(entries, sel, mode, today);
     for (const d of monthCells(entries, month, today).days) {
       const { btn, time } = cells.get(d.date);
-      btn.className = `cal-cell l${d.level}`;
+      // Week totals: mark the seven days they count.
+      btn.className = `cal-cell l${d.level}${mode === 'week' && d.date >= r.from && d.date <= r.to ? ' in-week' : ''}`;
       time.textContent = d.total ? hmm(d.total) : '';
       btn.disabled = d.future;
       btn.tabIndex = d.date === sel ? 0 : -1;
@@ -51,7 +53,6 @@ export function initCalendar(root, ctx) {
       btn.setAttribute('aria-label', `${prettyDate(d.date)}, ${d.total ? fmtHM(d.total) : 'no time'}`);
       if (d.date === today) btn.setAttribute('aria-current', 'date'); else btn.removeAttribute('aria-current');
     }
-    const r = periodReport(entries, sel, mode, today);
     setText($('#cal-label'), mode === 'day' ? (sel === today ? `Today, ${prettyDate(sel)}` : prettyDate(sel))
       : mode === 'week' ? `${prettyDate(r.from)} to ${prettyDate(r.to)}` : monthName(month));
     setText($('#cal-total'), fmtHM(r.total));

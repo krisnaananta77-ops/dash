@@ -22,6 +22,7 @@ const NOUN = { study: 'subject', career: 'activity' };
  *   addTerm(cat, text) -> {value}|{error}, hideTerm(cat, value) -> {}|{error},
  *   fresh() -> Promise,              hear from the account first when this device has been away
  *   onChange(),                      the timer changed: redraw the page
+ *   chip,                            header button that shows the running timer on the other tabs
  * }
  * The state is read from storage on every action, so a second tab cannot undo the first.
  */
@@ -185,6 +186,13 @@ export function initTimer(root, ctx) {
     }
     setText(totalEl, fmtClock(Object.values(secs).reduce((a, b) => a + b, 0)));
     totalEl.classList.toggle('running', !!running);
+    ctx.chip.hidden = !running;
+    if (running) {
+      setText(ctx.chip.querySelector('.now-name'), label(running));
+      setText(ctx.chip.querySelector('.now-time'), fmtClock(secs[running] || 0));
+      const say = `${label(running)} is running. Open Today`;
+      if (ctx.chip.getAttribute('aria-label') !== say) ctx.chip.setAttribute('aria-label', say);
+    }
     for (const c of UI_CATS) {
       const g = groups[c];
       const got = Object.entries(secs).reduce((n, [k, v]) => (k.startsWith(`${c}:`) ? n + Math.floor(v / 60) : n), 0);

@@ -291,7 +291,7 @@ export function render() {
   const tasks = planner ? planner.tasksFor(today).filter((x) => x.category !== 'exercise') : [];
   $('tm-sub').textContent = [
     `${fmtHM(week.totals.total)} this week`,
-    streak.study.current > 1 && `${streak.study.current} days Study streak`,
+    streak.study.current > 1 && `${streak.study.current}-day Study streak`,
     tasks.length && `${tasks.filter((x) => x.done).length}/${tasks.length} tasks done`,
   ].filter(Boolean).join(' \u00b7 ');
   if (calendar) calendar.render(tracked, today, saved);
@@ -308,7 +308,7 @@ export function render() {
   const rows = sortForTable(all.filter((e) => matches(e, state.filters)), state.sort.key, state.sort.dir);
   const shown = rows.slice(0, state.shown);
   const filtered = state.filters.category || state.filters.from || state.filters.to || state.filters.q;
-  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit }, removeWithUndo,
+  renderTable(tableEls(), shown, { pendingIds, removableIds, pendingLabel: cloudOn ? 'not synced' : 'this device', onEdit: openEdit, year: today.slice(0, 4) }, removeWithUndo,
     all.length === 0 ? 'Nothing here yet. Tap play on Today, or use Add missed time.' : filtered ? 'Nothing matches these filters.' : 'Nothing here yet.', state.sort, setSort);
   const sel = $('flt-sort');
   const opt = SORT_OPTIONS.findIndex(([, k, d]) => k === state.sort.key && d === state.sort.dir);
@@ -700,7 +700,7 @@ export async function init() {
     addTerm: (cat, text) => changeTerms(addTerm(loadTerms(), state.config, cat, text)),
     hideTerm: (cat, value) => changeTerms(hideTerm(loadTerms(), state.config, cat, value)),
     fresh: () => (signedIn() ? cloud.fresh() : Promise.resolve()),
-    onChange: () => render(),
+    onChange: () => render(), chip: $('now-timer'),
   });
   calendar = initCalendar($('hours'), { onEditDay: editDay });
   termsPanel = initTerms($('terms-body'), {

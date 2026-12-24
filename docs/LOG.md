@@ -104,3 +104,11 @@
 - **Moved:** Brain dump to Plan, the This week chart to Progress. Today's plan is only on Plan; Today shows "1/3 tasks done".
 - **Sync:** the timer is merged between devices instead of overwritten, and a session saved on two devices is stored once.
 - **Desktop circle:** same timer state; quit and open it once after updating.
+
+## 2026-12-24: v57, UI review fixes
+- **Running timer in the header** on Plan, Progress and Input: name and clock, tap to open Today.
+- **Calendar, Week mode:** a thin ring marks the seven days in the total.
+- **Time per subject:** Study and Career dots and bar colors, the same as the rest of Dash (both were glacier blue).
+- **Fixed on phones:** "Moved most" numbers now line up at the right edge.
+- **History:** dates read "Sat 5 Dec", times read "1h 30m", career names match Today. "4-day Study streak" instead of "4 days Study streak". The two streak tiles fill the row.
+- Removed CSS rules that nothing uses.
